@@ -4,6 +4,9 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>La Concordia - Tesorería Vecinal</title>
+<link rel="icon" type="image/png" href="https://jeancarlozelaya.github.io/Concordia/icono.png">
+<link rel="apple-touch-icon" href="https://jeancarlozelaya.github.io/Concordia/icono.png">
+<link rel="preload" as="image" href="https://jeancarlozelaya.github.io/Concordia/icono.png">
 
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
@@ -46,6 +49,12 @@ html, body {
   width: 44px; height: 44px; border-radius: 50%;
   display: flex; align-items: center; justify-content: center; flex-shrink: 0;
 }
+.header-brand img.app-logo-header {
+  width: 44px; height: 44px; border-radius: 50%;
+  object-fit: cover; flex-shrink: 0; display: block;
+  border: 2px solid rgba(255,255,255,0.35);
+  box-shadow: 0 2px 8px rgba(0,0,0,0.18);
+}
 .header-brand-text { min-width: 0; }
 .header-brand-title { font-weight: 700; font-size: 1.15rem; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .header-brand-subtitle { font-size: 0.72rem; opacity: 0.8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -65,6 +74,7 @@ html, body {
   .header-btn { width: 38px; height: 38px; font-size: 0.95rem; }
   .header-brand-title { font-size: 1rem; }
   .header-brand i { width: 38px; height: 38px; font-size: 1.35rem; }
+  .header-brand img.app-logo-header { width: 38px; height: 38px; }
 }
 .container-main { max-width: 1200px; margin: 0 auto; padding: 20px 16px 100px; }
 @media (max-width: 576px) { .container-main { padding: 16px 12px 100px; } }
@@ -99,6 +109,12 @@ html, body {
 }
 .login-card { background: #fff; border-radius: var(--radius); box-shadow: var(--shadow-lg); padding: 36px 28px; width: 100%; max-width: 420px; }
 .login-logo { text-align: center; margin-bottom: 24px; }
+.login-logo img.app-logo-login {
+  width: 84px; height: 84px; border-radius: 50%;
+  object-fit: cover; display: inline-block; margin-bottom: 12px;
+  border: 2px solid rgba(26,84,144,0.2);
+  box-shadow: 0 6px 18px rgba(15,58,102,0.22);
+}
 .login-logo i {
   font-size: 3rem; color: var(--primary); background: rgba(26,84,144,0.1);
   width: 80px; height: 80px; border-radius: 50%;
@@ -517,7 +533,8 @@ select.form-control-lc { cursor: pointer; }
 #pantallaCompletarPerfil.show { display: flex; }
 
 #pantallaEspera { position: fixed; inset: 0; z-index: 240000; background: linear-gradient(135deg, #1a5490, #0f3a66); display: flex; align-items: center; justify-content: center; flex-direction: column; color: #fff; }
-#pantallaEspera .espera-logo { width: 90px; height: 90px; border-radius: 50%; background: rgba(255,255,255,0.15); display: flex; align-items: center; justify-content: center; font-size: 2.4rem; margin-bottom: 18px; animation: pulseLogo 1.8s ease-in-out infinite; }
+#pantallaEspera .espera-logo { width: 96px; height: 96px; border-radius: 50%; background: rgba(255,255,255,0.15); border: 2px solid rgba(255,255,255,0.35); box-shadow: 0 8px 24px rgba(0,0,0,0.2); overflow: hidden; display: flex; align-items: center; justify-content: center; font-size: 2.4rem; margin-bottom: 18px; animation: pulseLogo 1.8s ease-in-out infinite; }
+#pantallaEspera .espera-logo img { width: 100%; height: 100%; object-fit: cover; display: block; }
 @keyframes pulseLogo { 0%, 100% { transform: scale(1); opacity: 1; } 50% { transform: scale(1.06); opacity: 0.85; } }
 #pantallaEspera .espera-titulo { font-size: 1.4rem; font-weight: 800; margin: 0 0 6px; letter-spacing: 0.5px; }
 #pantallaEspera .espera-sub { font-size: 0.85rem; opacity: 0.8; margin: 0; }
@@ -561,7 +578,7 @@ select.form-control-lc { cursor: pointer; }
 <body>
 
 <div id="pantallaEspera">
-  <div class="espera-logo"><i class="fas fa-handshake"></i></div>
+  <div class="espera-logo"><img src="https://jeancarlozelaya.github.io/Concordia/icono.png" alt="La Concordia"></div>
   <h1 class="espera-titulo">La Concordia</h1>
   <p class="espera-sub">Cargando...</p>
 </div>
@@ -578,7 +595,7 @@ select.form-control-lc { cursor: pointer; }
 <div id="pantallaLogin" class="login-wrapper d-none-lc">
   <div class="login-card">
     <div class="login-logo">
-      <i class="fas fa-handshake"></i>
+      <img src="https://jeancarlozelaya.github.io/Concordia/icono.png" alt="La Concordia" class="app-logo-login">
       <h1 class="login-title">La Concordia</h1>
       <p class="login-subtitle">Tesorería Vecinal</p>
     </div>
@@ -714,7 +731,7 @@ select.form-control-lc { cursor: pointer; }
 <div id="pantallaVecino" class="d-none-lc">
   <div class="header">
     <div class="header-brand">
-      <i class="fas fa-handshake"></i>
+      <img src="https://jeancarlozelaya.github.io/Concordia/icono.png" alt="La Concordia" class="app-logo-header">
       <div class="header-brand-text">
         <div class="header-brand-title">La Concordia</div>
         <div class="header-brand-subtitle" id="vecinoHeaderCasa">Casa -</div>
@@ -899,7 +916,7 @@ select.form-control-lc { cursor: pointer; }
 <div id="pantallaAdmin" class="d-none-lc">
   <div class="header">
     <div class="header-brand">
-      <i class="fas fa-user-shield"></i>
+      <img src="https://jeancarlozelaya.github.io/Concordia/icono.png" alt="La Concordia" class="app-logo-header">
       <div class="header-brand-text">
         <div class="header-brand-title">La Concordia · Admin</div>
         <div class="header-brand-subtitle">Panel del Tesorero</div>
@@ -1078,7 +1095,7 @@ select.form-control-lc { cursor: pointer; }
             <label class="form-label-lc" for="avisoMensajeInput">Mensaje <span style="color: var(--danger);">*</span></label>
             <textarea class="form-control-lc" id="avisoMensajeInput" rows="4" placeholder="Escribe el mensaje para todos los vecinos..." maxlength="800" required></textarea>
           </div>
-          <div class="mb-3-lc">
+          <div class="mb-3-lc" style="margin-bottom: 0;">
             <label class="form-label-lc">Imagen adjunta (opcional)</label>
             <div class="comprobante-bloque" id="avisoImagenBloque">
               <div class="comprobante-dropzone" id="avisoImagenDropzone" onclick="document.getElementById('inputImagenAviso').click()">
@@ -1090,15 +1107,10 @@ select.form-control-lc { cursor: pointer; }
               <div id="avisoImagenPreview" class="comprobante-grid"></div>
             </div>
           </div>
-          <div class="alert-lc info" style="margin-bottom: 0;">
-            <i class="fas fa-bell"></i>
-            <div>Al publicar, se enviará una <strong>notificación push</strong> automáticamente a todos los vecinos activos.</div>
-          </div>
         </form>
       </div>
       <div class="modal-footer">
-        <button type="button" class="btn-lc btn-lc-ghost btn-lc-sm" data-bs-dismiss="modal">Cancelar</button>
-        <button type="button" class="btn-lc btn-lc-primary" id="btnPublicarAviso" onclick="publicarAvisoDesdeModal()"><i class="fas fa-paper-plane"></i> Publicar aviso</button>
+        <button type="button" class="btn-lc btn-lc-primary" id="btnPublicarAviso" style="width: 100%;" onclick="publicarAvisoDesdeModal()"><i class="fas fa-paper-plane"></i> Publicar aviso</button>
       </div>
     </div>
   </div>
@@ -1263,9 +1275,9 @@ select.form-control-lc { cursor: pointer; }
 <div class="modal fade modal-lc" id="modalVerComprobante" tabindex="-1" aria-hidden="true">
   <div class="modal-dialog modal-dialog-centered modal-lg">
     <div class="modal-content">
-      <div class="modal-header"><h5 class="modal-title"><i class="fas fa-receipt me-2"></i>Recibo / Comprobante</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+      <div class="modal-header"><h5 class="modal-title" id="modalVerComprobanteTitulo"><i class="fas fa-receipt me-2"></i>Recibo / Comprobante</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
       <div class="modal-body" id="comprobanteViewerBody">
-        <div class="comprobante-loader" id="comprobanteLoader"><div class="spinner-border text-light" role="status"></div><span>Cargando recibo...</span></div>
+        <div class="comprobante-loader" id="comprobanteLoader"><div class="spinner-border text-light" role="status"></div><span id="comprobanteLoaderTexto">Cargando recibo...</span></div>
         <div class="comprobante-zoom-hint" id="comprobanteZoomHint"><i class="fas fa-search-plus me-1"></i> Pellizca o usa la rueda para hacer zoom · Doble toque para 2x</div>
         <div class="comprobante-viewer" id="comprobanteViewer"><img id="imgComprobanteViewer" src="" alt="Comprobante"></div>
         <div class="comprobante-zoom-toolbar">
@@ -2939,8 +2951,18 @@ function _setupComprobanteViewerEvents() {
   });
 }
 
-function verComprobante(url) {
+function verComprobante(url, opciones = {}) {
   if (!url) return;
+  const titulo = (opciones && opciones.titulo) ? String(opciones.titulo) : "Recibo / Comprobante";
+  const icono = (opciones && opciones.icono) ? String(opciones.icono) : "fa-receipt";
+  const textoCarga = (opciones && opciones.textoCarga) ? String(opciones.textoCarga) : "Cargando recibo...";
+  const altTexto = (opciones && opciones.alt) ? String(opciones.alt) : "Comprobante";
+
+  const tituloEl = document.getElementById("modalVerComprobanteTitulo");
+  if (tituloEl) tituloEl.innerHTML = `<i class="fas ${escapeHtml(icono)} me-2"></i>${escapeHtml(titulo)}`;
+  const loaderTxtEl = document.getElementById("comprobanteLoaderTexto");
+  if (loaderTxtEl) loaderTxtEl.textContent = textoCarga;
+
   let imgUrl = url;
   const matchD = url.match(/\/d\/([a-zA-Z0-9-_]+)/);
   const matchId = url.match(/id=([a-zA-Z0-9-_]+)/);
@@ -2948,6 +2970,7 @@ function verComprobante(url) {
   if (fileId) imgUrl = `https://drive.google.com/thumbnail?id=${fileId}&sz=w1600`;
 
   const img = document.getElementById("imgComprobanteViewer");
+  img.alt = altTexto;
   const loader = document.getElementById("comprobanteLoader");
   const modalEl = document.getElementById("modalVerComprobante");
   const modal = bootstrap.Modal.getOrCreateInstance(modalEl);
@@ -4449,7 +4472,7 @@ function _renderizarAvisos(rol, lista, highlightId = "") {
     const imgSrc = _normalizarImagenAvisoUrl(a.imagenUrl);
     let imgHtml = "";
     if (imgSrc) {
-      window.__avisosImgMap[a.id] = a.imagenUrl;
+      window.__avisosImgMap[a.id] = { url: a.imagenUrl, titulo: a.titulo || "Imagen del Aviso" };
       imgHtml = `
         <div style="margin: 8px 0 6px 0;">
           <img src="${escapeHtml(imgSrc)}" alt="Imagen del aviso" loading="lazy"
@@ -4489,8 +4512,15 @@ function _renderizarAvisos(rol, lista, highlightId = "") {
 }
 
 function verImagenAviso(avisoId) {
-  const url = window.__avisosImgMap && window.__avisosImgMap[avisoId];
-  if (url) verComprobante(url);
+  const info = window.__avisosImgMap && window.__avisosImgMap[avisoId];
+  const url = typeof info === "string" ? info : (info && info.url);
+  if (!url) return;
+  verComprobante(url, {
+    titulo: "Imagen del Aviso",
+    icono: "fa-image",
+    textoCarga: "Cargando imagen...",
+    alt: "Imagen del aviso"
+  });
 }
 
 function _inicializarAvisosAlEntrar(rol) {
@@ -4737,7 +4767,7 @@ async function eliminarAvisoAdmin(id) {
   } catch (err) { Swal.fire("Error", err.message, "error"); }
 }
 
-console.log("La Concordia - App v26 cargada");
+console.log("La Concordia - App v27 cargada");
 </script>
 
 </body>
