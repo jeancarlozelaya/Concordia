@@ -762,7 +762,7 @@ html, body {
       <h3>Preguntas frecuentes</h3>
       <p>Respuestas rápidas a las dudas más comunes.</p>
       <div class="card-footer-row">
-        <span class="pasos-count">16 preguntas</span>
+        <span class="pasos-count">15 preguntas</span>
         <span class="empezar-txt">Ver <i class="fas fa-arrow-right"></i></span>
       </div>
     </div>
@@ -857,14 +857,6 @@ html, body {
       <div class="faq-q"><i class="fas fa-question"></i> ¿Cuánto tarda en aprobarse mi aportación?</div>
       <div class="faq-a">Normalmente en 24-72 horas. Verás el estado "Pendiente" mientras espera y recibirás una notificación push en cuanto sea aprobada o rechazada.</div>
     </div>
-
-    <!--
-    <div class="faq-card">
-      <div class="faq-q"><i class="fas fa-question"></i> ¿Dónde quedó la pestaña "Meses"?</div>
-      <div class="faq-a">Ahora se unió dentro de <strong>Mi Historial</strong>. Al entrar verás dos sub-pestañas: <strong>Calendario de Pagos</strong> (los 12 meses del año) y <strong>Mis Aportaciones</strong> (tu historial personal).</div>
-    </div>
-    -->
-
     <div class="faq-card">
       <div class="faq-q"><i class="fas fa-question"></i> Olvidé mi contraseña, ¿qué hago?</div>
       <div class="faq-a">En el login toca "Olvidé mi contraseña", ingresa tu correo y número de casa. Recibirás una contraseña temporal por correo (revisa también Spam o Correo no deseado).</div>
@@ -1011,8 +1003,8 @@ const RECORRIDOS = {
         `
       },
       {
-        titulo: 'Abre la app y toca "Soy Vecino"',
-        explicacion: 'Abre la app <strong>La Concordia</strong> y en la pantalla de inicio toca la pestaña <strong>"Soy Vecino"</strong>.',
+        titulo: 'Abre la app y toca "Vecino"',
+        explicacion: 'Abre la app <strong>La Concordia</strong> y en la pantalla de inicio toca la pestaña <strong>"Vecino"</strong>.',
         mockup: `
           <div class="mockup-caja">
             <div style="text-align:center; margin-bottom:10px;">
@@ -1020,12 +1012,15 @@ const RECORRIDOS = {
               <div style="font-weight:800; color:var(--primary); font-size:0.9rem;">La Concordia</div>
               <div style="font-size:0.68rem; color:var(--text-muted);">Tesorería Vecinal</div>
             </div>
-            <div style="display:flex; gap:6px; background:var(--border-soft); padding:4px; border-radius:8px;">
-              <div class="elem-visual destacado" style="flex:1; justify-content:center; padding:8px; margin:0;">
-                <span style="font-weight:800; color:var(--primary); font-size:0.78rem;"><i class="fas fa-home me-1"></i>Soy Vecino</span>
+            <div style="display:flex; gap:4px; background:var(--border-soft); padding:4px; border-radius:8px;">
+              <div class="elem-visual destacado" style="flex:1; justify-content:center; padding:7px 4px; margin:0;">
+                <span style="font-weight:800; color:var(--primary); font-size:0.7rem;"><i class="fas fa-home me-1"></i>Vecino</span>
               </div>
-              <div class="elem-visual" style="flex:1; justify-content:center; padding:8px; margin:0;">
-                <span style="font-weight:700; color:var(--text-muted); font-size:0.78rem;"><i class="fas fa-user-shield me-1"></i>Tesorero</span>
+              <div class="elem-visual" style="flex:1; justify-content:center; padding:7px 4px; margin:0;">
+                <span style="font-weight:700; color:var(--text-muted); font-size:0.7rem;"><i class="fas fa-user-shield me-1"></i>Tesorero</span>
+              </div>
+              <div class="elem-visual" style="flex:1; justify-content:center; padding:7px 4px; margin:0;">
+                <span style="font-weight:700; color:var(--text-muted); font-size:0.7rem;"><i class="fas fa-shield-alt me-1"></i>Seguridad</span>
               </div>
             </div>
           </div>
@@ -1121,19 +1116,22 @@ const RECORRIDOS = {
     pasos: [
       {
         titulo: 'Abre la app',
-        explicacion: 'Al abrir <strong>La Concordia</strong> verás la pantalla de inicio con dos pestañas: <strong>"Soy Vecino"</strong> y <strong>"Tesorero"</strong>. Como vecino, debes tocar "Soy Vecino".',
+        explicacion: 'Al abrir <strong>La Concordia</strong> verás la pantalla de inicio con tres pestañas: <strong>"Vecino"</strong>, <strong>"Tesorero"</strong> y <strong>"Seguridad"</strong>. Como vecino, deja seleccionada "Vecino".',
         mockup: `
           <div class="mockup-caja">
             <div style="text-align:center; margin-bottom:10px;">
               <img src="https://jeancarlozelaya.github.io/Concordia/icono.png" alt="La Concordia" style="width:56px; height:56px; border-radius:14px; object-fit:cover; margin:0 auto 8px; display:block; box-shadow:0 3px 10px rgba(26,84,144,0.18);">
               <div style="font-weight:800; color:var(--primary); font-size:0.9rem;">La Concordia</div>
             </div>
-            <div style="display:flex; gap:6px; background:var(--border-soft); padding:4px; border-radius:8px;">
-              <div class="elem-visual destacado" style="flex:1; justify-content:center; padding:8px; margin:0;">
-                <span style="font-weight:800; color:var(--primary); font-size:0.78rem;"><i class="fas fa-home me-1"></i>Soy Vecino</span>
+            <div style="display:flex; gap:4px; background:var(--border-soft); padding:4px; border-radius:8px;">
+              <div class="elem-visual destacado" style="flex:1; justify-content:center; padding:7px 4px; margin:0;">
+                <span style="font-weight:800; color:var(--primary); font-size:0.7rem;"><i class="fas fa-home me-1"></i>Vecino</span>
               </div>
-              <div class="elem-visual" style="flex:1; justify-content:center; padding:8px; margin:0;">
-                <span style="font-weight:700; color:var(--text-muted); font-size:0.78rem;"><i class="fas fa-user-shield me-1"></i>Tesorero</span>
+              <div class="elem-visual" style="flex:1; justify-content:center; padding:7px 4px; margin:0;">
+                <span style="font-weight:700; color:var(--text-muted); font-size:0.7rem;"><i class="fas fa-user-shield me-1"></i>Tesorero</span>
+              </div>
+              <div class="elem-visual" style="flex:1; justify-content:center; padding:7px 4px; margin:0;">
+                <span style="font-weight:700; color:var(--text-muted); font-size:0.7rem;"><i class="fas fa-shield-alt me-1"></i>Seguridad</span>
               </div>
             </div>
           </div>
@@ -2247,14 +2245,25 @@ const RECORRIDOS = {
     titulo: 'Iniciar sesión (guardia)',
     pasos: [
       {
-        titulo: 'Accede a la parte de seguridad',
-        explicacion: 'El guardia tiene <strong>acceso a la pantalla de seguridad</strong> de La Concordia. Al ingresar verá el logo de la residencial y el campo para la contraseña de seguridad.',
+        titulo: 'Toca la pestaña "Seguridad"',
+        explicacion: 'Abre la app <strong>La Concordia</strong> y en la pantalla de inicio selecciona la pestaña <strong>"Seguridad"</strong> (junto a Vecino y Tesorero). También puede abrirse directamente desde su enlace web.',
         mockup: `
           <div class="mockup-caja">
-            <div style="text-align:center; margin-bottom:12px;">
+            <div style="text-align:center; margin-bottom:10px;">
               <img src="https://jeancarlozelaya.github.io/Concordia/icono.png" alt="La Concordia" style="width:56px; height:56px; border-radius:14px; object-fit:cover; margin:0 auto 8px; display:block; box-shadow:0 3px 10px rgba(26,84,144,0.18);">
               <div style="font-weight:800; color:var(--primary); font-size:0.88rem;">La Concordia</div>
               <div style="font-size:0.68rem; color:var(--text-muted);">Control de Accesos · Seguridad</div>
+            </div>
+            <div style="display:flex; gap:4px; background:var(--border-soft); padding:4px; border-radius:8px;">
+              <div class="elem-visual" style="flex:1; justify-content:center; padding:7px 4px; margin:0;">
+                <span style="font-weight:700; color:var(--text-muted); font-size:0.7rem;"><i class="fas fa-home me-1"></i>Vecino</span>
+              </div>
+              <div class="elem-visual" style="flex:1; justify-content:center; padding:7px 4px; margin:0;">
+                <span style="font-weight:700; color:var(--text-muted); font-size:0.7rem;"><i class="fas fa-user-shield me-1"></i>Tesorero</span>
+              </div>
+              <div class="elem-visual destacado" style="flex:1; justify-content:center; padding:7px 4px; margin:0;">
+                <span style="font-weight:800; color:var(--primary); font-size:0.7rem;"><i class="fas fa-shield-alt me-1"></i>Seguridad</span>
+              </div>
             </div>
           </div>
         `
@@ -2274,7 +2283,7 @@ const RECORRIDOS = {
       },
       {
         titulo: 'Mantener sesión abierta (opcional)',
-        explicacion: 'Puede marcar la casilla <strong>"Mantener sesión abierta"</strong> para no tener que ingresar la contraseña cada vez que abra la página.',
+        explicacion: 'Puede marcar la casilla <strong>"Mantener sesión abierta"</strong> para entrar directo al panel de seguridad cada vez que abra la app.',
         mockup: `
           <div class="mockup-caja">
             <div style="display:flex; align-items:center; gap:10px; background:var(--border-soft); padding:10px; border-radius:8px;">
@@ -2288,12 +2297,12 @@ const RECORRIDOS = {
         `
       },
       {
-        titulo: 'Toca "Entrar"',
-        explicacion: 'Toca el botón azul <strong>"Entrar"</strong>. Si la contraseña es correcta, verá el panel del guardia con el escáner y el directorio.',
+        titulo: 'Toca "Entrar a Seguridad"',
+        explicacion: 'Toca el botón azul para abrir el panel del guardia con el <strong>escáner QR</strong> y el <strong>directorio</strong>. Dentro del panel puedes activar el bloqueo opcional con <strong>huella o PIN</strong> tocando el ícono <i class="fas fa-fingerprint"></i> en la barra superior.',
         mockup: `
           <div class="mockup-caja">
             <div style="background:var(--primary); color:#fff; text-align:center; padding:10px; border-radius:8px; font-weight:800; font-size:0.82rem;" class="boton-pulso">
-              <i class="fas fa-sign-in-alt me-1"></i> Entrar
+              <i class="fas fa-sign-in-alt me-1"></i> Entrar a Seguridad
             </div>
           </div>
         `
