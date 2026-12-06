@@ -5,6 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>La Concordia · Seguridad</title>
 
+<link rel="icon" type="image/png" href="https://jeancarlozelaya.github.io/Concordia/icono.png">
+<link rel="apple-touch-icon" href="https://jeancarlozelaya.github.io/Concordia/icono.png">
+<link rel="preload" as="image" href="https://jeancarlozelaya.github.io/Concordia/icono.png">
+
 <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <link rel="preconnect" href="https://unpkg.com" crossorigin>
@@ -40,15 +44,20 @@ html, body {
   flex-direction: column; color: #fff;
 }
 #pantallaEspera .espera-logo {
-  width: 90px; height: 90px; border-radius: 50%;
-  background: rgba(255,255,255,0.15);
+  width: 96px; height: 96px; border-radius: 24px;
+  background: rgba(255,255,255,0.14);
   display: flex; align-items: center; justify-content: center;
-  font-size: 2.4rem; margin-bottom: 18px;
+  padding: 6px; margin-bottom: 18px;
+  box-shadow: 0 10px 30px rgba(0,0,0,0.22);
   animation: pulseLogo 1.8s ease-in-out infinite;
+  overflow: hidden;
 }
-@keyframes pulseLogo { 0%, 100% { transform: scale(1); opacity: 1; } 50% { transform: scale(1.06); opacity: 0.85; } }
+#pantallaEspera .espera-logo img {
+  width: 100%; height: 100%; object-fit: cover; border-radius: 18px; display: block;
+}
+@keyframes pulseLogo { 0%, 100% { transform: scale(1); opacity: 1; } 50% { transform: scale(1.06); opacity: 0.88; } }
 #pantallaEspera .espera-titulo { font-size: 1.4rem; font-weight: 800; margin: 0 0 6px; letter-spacing: 0.5px; }
-#pantallaEspera .espera-sub { font-size: 0.85rem; opacity: 0.8; margin: 0; }
+#pantallaEspera .espera-sub { font-size: 0.85rem; opacity: 0.85; margin: 0; }
 
 /* ============ LOGIN ============ */
 .login-wrapper {
@@ -61,10 +70,10 @@ html, body {
   box-shadow: var(--shadow-lg); padding: 36px 28px; width: 100%; max-width: 420px;
 }
 .login-logo { text-align: center; margin-bottom: 24px; }
-.login-logo i {
-  font-size: 3rem; color: var(--primary); background: rgba(26,84,144,0.1);
-  width: 80px; height: 80px; border-radius: 50%;
-  display: inline-flex; align-items: center; justify-content: center; margin-bottom: 12px;
+.login-logo .brand-logo-img {
+  width: 84px; height: 84px; border-radius: 20px; object-fit: cover;
+  display: inline-block; margin-bottom: 12px;
+  box-shadow: 0 6px 18px rgba(26,84,144,0.2);
 }
 .login-title { font-size: 1.5rem; font-weight: 800; color: var(--primary); margin: 0; }
 .login-subtitle { color: var(--text-muted); font-size: 0.9rem; margin: 4px 0 0; }
@@ -116,14 +125,15 @@ html, body {
   box-shadow: var(--shadow-lg); position: sticky; top: 0; z-index: 100;
 }
 .header-brand { display: flex; align-items: center; gap: 12px; flex: 1; min-width: 0; }
-.header-brand i {
-  font-size: 1.6rem; background: rgba(255,255,255,0.15);
-  width: 44px; height: 44px; border-radius: 50%;
-  display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+.header-brand .header-logo-img {
+  width: 44px; height: 44px; border-radius: 12px; object-fit: cover;
+  background: rgba(255,255,255,0.16); padding: 2px; flex-shrink: 0;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.18);
 }
-.header-brand-title { font-weight: 700; font-size: 1.1rem; line-height: 1.2; }
-.header-brand-subtitle { font-size: 0.72rem; opacity: 0.8; }
-.header-actions { display: flex; gap: 8px; align-items: center; }
+.header-brand > div { min-width: 0; }
+.header-brand-title { font-weight: 700; font-size: 1.05rem; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.header-brand-subtitle { font-size: 0.72rem; opacity: 0.85; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.header-actions { display: flex; gap: 8px; align-items: center; flex-shrink: 0; }
 .header-btn {
   background: rgba(255,255,255,0.12); border: 1px solid rgba(255,255,255,0.2);
   color: #fff; width: 42px; height: 42px; border-radius: 50%;
@@ -211,20 +221,32 @@ html, body {
 .resultado-fullscreen.verde { background: linear-gradient(160deg, #27ae60, #1e8449); }
 .resultado-fullscreen.rojo { background: linear-gradient(160deg, #c0392b, #922b21); }
 .resultado-fullscreen.naranja { background: linear-gradient(160deg, #d68910, #b9770e); }
-.resultado-fullscreen .res-icon { font-size: 5rem; text-align: center; margin-top: 40px; margin-bottom: 20px; text-shadow: 0 4px 20px rgba(0,0,0,0.4); }
-.resultado-fullscreen .res-title { font-size: 1.8rem; font-weight: 900; text-align: center; letter-spacing: 1px; margin-bottom: 14px; text-shadow: 0 2px 10px rgba(0,0,0,0.3); }
-.resultado-fullscreen .res-message { text-align: center; font-size: 1rem; opacity: 0.95; margin-bottom: 24px; }
+.resultado-fullscreen .res-icon { font-size: 5rem; text-align: center; margin-top: 36px; margin-bottom: 16px; text-shadow: 0 4px 20px rgba(0,0,0,0.4); }
+.resultado-fullscreen .res-title { font-size: 1.8rem; font-weight: 900; text-align: center; letter-spacing: 1px; margin-bottom: 10px; text-shadow: 0 2px 10px rgba(0,0,0,0.3); }
+.resultado-fullscreen .res-message { text-align: center; font-size: 1rem; opacity: 0.95; margin-bottom: 14px; }
+.resultado-fullscreen .res-push-pill {
+  align-self: center; display: inline-flex; align-items: center; gap: 7px;
+  background: rgba(255,255,255,0.2); border: 1px solid rgba(255,255,255,0.38);
+  padding: 6px 14px; border-radius: 20px; font-size: 0.8rem; font-weight: 700;
+  margin-bottom: 18px; backdrop-filter: blur(4px); text-align: center;
+}
+.resultado-fullscreen .res-push-pill.muted {
+  background: rgba(0,0,0,0.18); border-color: rgba(255,255,255,0.26); opacity: 0.92;
+}
+.resultado-fullscreen .res-push-pill.warn {
+  background: rgba(243,156,18,0.32); border-color: rgba(255,235,179,0.65);
+}
 .resultado-fullscreen .res-datos {
   background: rgba(255,255,255,0.15); border-radius: var(--radius);
   padding: 18px; margin-bottom: 20px; backdrop-filter: blur(8px);
 }
 .resultado-fullscreen .res-datos .fila {
-  display: flex; justify-content: space-between;
-  padding: 6px 0; border-bottom: 1px solid rgba(255,255,255,0.15); font-size: 0.92rem;
+  display: flex; justify-content: space-between; gap: 12px;
+  padding: 7px 0; border-bottom: 1px solid rgba(255,255,255,0.15); font-size: 0.92rem;
 }
 .resultado-fullscreen .res-datos .fila:last-child { border-bottom: none; }
-.resultado-fullscreen .res-datos .fila .lbl { opacity: 0.85; }
-.resultado-fullscreen .res-datos .fila .val { font-weight: 800; text-align: right; }
+.resultado-fullscreen .res-datos .fila .lbl { opacity: 0.85; flex-shrink: 0; }
+.resultado-fullscreen .res-datos .fila .val { font-weight: 800; text-align: right; word-break: break-word; }
 .resultado-fullscreen .btn-cerrar {
   margin-top: auto; padding: 18px; font-size: 1.1rem; font-weight: 800;
   background: #fff; color: var(--primary); border: none;
@@ -239,10 +261,10 @@ html, body {
   margin-bottom: 8px; align-items: center; font-size: 0.85rem;
 }
 .historial-item .hora { font-weight: 800; color: var(--primary); min-width: 55px; }
-.historial-item .info { flex: 1; }
+.historial-item .info { flex: 1; min-width: 0; }
 .historial-item .info .casa { font-weight: 700; }
 .historial-item .info .detalle { color: var(--text-muted); font-size: 0.78rem; }
-.historial-item .badge { padding: 4px 10px; border-radius: 12px; font-size: 0.7rem; font-weight: 800; color: #fff; }
+.historial-item .badge { padding: 4px 10px; border-radius: 12px; font-size: 0.7rem; font-weight: 800; color: #fff; flex-shrink: 0; }
 .historial-item .badge.ok { background: var(--accent); }
 .historial-item .badge.fail { background: var(--danger); }
 .historial-item .badge.warn { background: var(--warning); }
@@ -291,24 +313,26 @@ html, body {
 <body>
 
 <div id="pantallaEspera">
-  <div class="espera-logo"><i class="fas fa-handshake"></i></div>
+  <div class="espera-logo">
+    <img src="https://jeancarlozelaya.github.io/Concordia/icono.png" alt="La Concordia">
+  </div>
   <h1 class="espera-titulo">La Concordia</h1>
-  <p class="espera-sub">Cargando...</p>
+  <p class="espera-sub">Seguridad · Cargando...</p>
 </div>
 
 <div id="pantallaLogin" class="login-wrapper d-none-lc">
   <div class="login-card">
     <div class="login-logo">
-      <i class="fas fa-shield-alt"></i>
+      <img src="https://jeancarlozelaya.github.io/Concordia/icono.png" alt="La Concordia" class="brand-logo-img">
       <h1 class="login-title">La Concordia</h1>
       <p class="login-subtitle">Control de Accesos · Seguridad</p>
     </div>
     <form id="formLogin" onsubmit="return false;">
       <div style="margin-bottom: 14px;">
-        <label class="form-label-lc">Contraseña de seguridad</label>
+        <label class="form-label-lc" for="loginPassInput">Contraseña de seguridad</label>
         <div class="input-wrap">
           <input type="password" class="form-control-lc" id="loginPassInput" placeholder="Contraseña" autocomplete="current-password" required>
-          <button type="button" class="toggle-pass" onclick="togglePass('loginPassInput', this)"><i class="fas fa-eye"></i></button>
+          <button type="button" class="toggle-pass" onclick="togglePass('loginPassInput', this)" aria-label="Mostrar u ocultar contraseña"><i class="fas fa-eye"></i></button>
         </div>
       </div>
       <label class="recordar-sesion-wrap">
@@ -321,6 +345,11 @@ html, body {
       <button type="submit" class="btn-lc btn-lc-primary" id="btnLogin">
         <i class="fas fa-sign-in-alt"></i> Entrar
       </button>
+      <div style="text-align:center; margin-top:16px;">
+        <a href="index.html" style="font-size:0.84rem; color:var(--primary); font-weight:600; text-decoration:none; display:inline-flex; align-items:center; gap:6px;">
+          <i class="fas fa-arrow-left"></i> Volver al inicio (Vecino / Tesorero)
+        </a>
+      </div>
     </form>
   </div>
 </div>
@@ -328,15 +357,16 @@ html, body {
 <div id="pantallaGuardia" class="d-none-lc">
   <div class="header">
     <div class="header-brand">
-      <i class="fas fa-shield-alt"></i>
+      <img src="https://jeancarlozelaya.github.io/Concordia/icono.png" alt="La Concordia" class="header-logo-img">
       <div>
         <div class="header-brand-title">La Concordia · Seguridad</div>
-        <div class="header-brand-subtitle">Guardia</div>
+        <div class="header-brand-subtitle">Control de Accesos · Guardia</div>
       </div>
     </div>
     <div class="header-actions">
-      <button class="header-btn" onclick="refrescarPanel(this)" title="Refrescar"><i class="fas fa-sync-alt"></i></button>
-      <button class="header-btn" onclick="cerrarSesion()" title="Cerrar sesión"><i class="fas fa-sign-out-alt"></i></button>
+      <button class="header-btn d-none-lc" id="btnGuardiaBiometria" onclick="toggleBiometriaGuardia()" title="Activar bloqueo con huella" aria-label="Bloqueo con huella"><i class="fas fa-fingerprint"></i></button>
+      <button class="header-btn" onclick="refrescarPanel(this)" title="Refrescar" aria-label="Refrescar"><i class="fas fa-sync-alt"></i></button>
+      <button class="header-btn" onclick="cerrarSesion()" title="Cerrar sesión" aria-label="Cerrar sesión"><i class="fas fa-sign-out-alt"></i></button>
     </div>
   </div>
 
@@ -358,7 +388,7 @@ html, body {
         </button>
 
         <div class="manual-box">
-          <label class="form-label-lc" style="margin-top: 4px;">O ingresa el token manualmente</label>
+          <label class="form-label-lc" for="manualTokenInput" style="margin-top: 4px;">O ingresa el token manualmente</label>
           <input type="text" id="manualTokenInput" placeholder="LCR-XXXXXXXXXXXX / LCV-XXXXXXXXXXXX"
                  maxlength="16" autocapitalize="characters" autocomplete="off"
                  oninput="formatearTokenInput(this)"
@@ -386,7 +416,7 @@ html, body {
         </h3>
         <div class="directorio-search">
           <i class="fas fa-search search-icon"></i>
-          <input type="text" id="directorioBusqueda" placeholder="Buscar por casa o nombre..." oninput="filtrarDirectorio()">
+          <input type="text" id="directorioBusqueda" placeholder="Buscar por casa, nombre o teléfono..." oninput="filtrarDirectorio()">
         </div>
         <div id="directorioLista">
           <div class="empty-state"><i class="fas fa-spinner fa-spin"></i><p>Cargando directorio...</p></div>
@@ -400,8 +430,8 @@ html, body {
   <div class="qr-header">
     <div class="qr-title"><i class="fas fa-camera"></i> Escanear QR</div>
     <div class="qr-actions">
-      <button id="btnLinterna" class="qr-icon-btn d-none-lc" onclick="toggleLinterna()" title="Linterna"><i class="fas fa-bolt"></i></button>
-      <button class="qr-icon-btn" onclick="cerrarEscaner()" title="Cerrar"><i class="fas fa-times"></i></button>
+      <button id="btnLinterna" class="qr-icon-btn d-none-lc" onclick="toggleLinterna()" title="Linterna" aria-label="Linterna"><i class="fas fa-bolt"></i></button>
+      <button class="qr-icon-btn" onclick="cerrarEscaner()" title="Cerrar" aria-label="Cerrar escáner"><i class="fas fa-times"></i></button>
     </div>
   </div>
   <div id="qrReader"></div>
@@ -412,6 +442,9 @@ html, body {
   <div class="res-icon" id="resIcon"><i class="fas fa-check-circle"></i></div>
   <div class="res-title" id="resTitle">PERMITIDO</div>
   <div class="res-message" id="resMessage"></div>
+  <div class="res-push-pill d-none-lc" id="resPushPill">
+    <i class="fas fa-bell"></i> Residente notificado automáticamente
+  </div>
   <div class="res-datos" id="resDatos"></div>
   <button class="btn-cerrar" onclick="cerrarResultado()">
     <i class="fas fa-qrcode"></i> Escanear otro
@@ -421,19 +454,77 @@ html, body {
 <script>
 const QR_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbx4ubK8_AcfGmYEoYoFwIW9z8OLsT-y_RZFMZ52VMZawTTaUYR2mQiwv0H9qbNfVyM2Ag/exec";
 const SESSION_KEY = "LaConcordiaGuardiaSesion";
+const TEMP_SESSION_KEY = "LaConcordiaGuardiaTempSesion";
+const FROM_APP_KEY = "lc_seguridad_from_app";
 const CACHE_HIST_KEY = "GuardiaHistHoy";
 const CACHE_DIR_KEY = "GuardiaDirectorio";
 const DB_NAME = "LaConcordiaGuardiaDB";
 const DB_VERSION = 2;
 const STORE_SESION = "sesion";
 
+function esModoAppUnificada() {
+  try {
+    const qs = new URLSearchParams(window.location.search);
+    if (qs.get("from") === "app") {
+      sessionStorage.setItem(FROM_APP_KEY, "1");
+      return true;
+    }
+    if (sessionStorage.getItem(FROM_APP_KEY) === "1") return true;
+  } catch (e) {}
+  return !!window.AndroidBridge;
+}
+
+function pintarBotonBiometriaGuardia(activo) {
+  const btn = document.getElementById("btnGuardiaBiometria");
+  if (!btn) return;
+  btn.setAttribute("data-enabled", activo ? "1" : "0");
+  btn.title = activo
+    ? "Bloqueo con huella activo (tocar para desactivar)"
+    : "Activar bloqueo con huella";
+  btn.style.background = activo ? "rgba(46, 204, 113, 0.28)" : "";
+  btn.style.borderColor = activo ? "rgba(46, 204, 113, 0.85)" : "";
+  btn.style.color = activo ? "#eafff3" : "";
+}
+
+function inicializarBiometriaGuardia() {
+  try {
+    if (!window.AndroidBridge || typeof window.AndroidBridge.isBiometricSupported !== "function") return;
+    if (!window.AndroidBridge.isBiometricSupported()) return;
+    const btn = document.getElementById("btnGuardiaBiometria");
+    if (!btn) return;
+    btn.classList.remove("d-none-lc");
+    const activo = typeof window.AndroidBridge.isGuardiaBiometricEnabled === "function"
+      ? !!window.AndroidBridge.isGuardiaBiometricEnabled()
+      : false;
+    pintarBotonBiometriaGuardia(activo);
+  } catch (e) {}
+}
+
+function toggleBiometriaGuardia() {
+  try {
+    if (window.AndroidBridge && typeof window.AndroidBridge.toggleGuardiaBiometric === "function") {
+      window.AndroidBridge.toggleGuardiaBiometric();
+    } else {
+      Swal.fire("Solo en la app", "El bloqueo con huella está disponible desde la app de Android.", "info");
+    }
+  } catch (e) {}
+}
+
+window.__onBiometricChanged = function(rol, enabled) {
+  if (String(rol || "").toUpperCase() === "GUARDIA") {
+    pintarBotonBiometriaGuardia(!!enabled);
+  }
+};
+
 let dbGuardia = null;
 let currentToken = "";
+let sesionRecordada = false;
 let html5QrCode = null;
 let scannerActivo = false;
 let linternaActiva = false;
 let directorioCache = [];
 let historialCache = [];
+let _expirandoSesion = false;
 
 // ============ IndexedDB ============
 function abrirDB() {
@@ -473,6 +564,44 @@ function borrarDeDB(key) {
   });
 }
 
+// ============ SESIÓN EXPIRADA ============
+function esErrorSesionExpirada(err) {
+  const msg = String((err && err.message) || err || "").toLowerCase();
+  return msg.includes("expirada") || msg.includes("sesión inválida") || msg.includes("sesion invalida") || msg.includes("no autorizad") || msg.includes("inicia sesión") || msg.includes("incorrecta");
+}
+
+async function manejarSesionExpirada() {
+  if (_expirandoSesion) return;
+  _expirandoSesion = true;
+  try {
+    const tokenPrevio = currentToken;
+    await cerrarEscaner();
+    cerrarResultado();
+    try { sessionStorage.removeItem(TEMP_SESSION_KEY); } catch (e) {}
+    await borrarDeDB(SESSION_KEY);
+    await borrarDeDB(CACHE_HIST_KEY);
+    await borrarDeDB(CACHE_DIR_KEY);
+    currentToken = "";
+    sesionRecordada = false;
+    directorioCache = [];
+    historialCache = [];
+    try {
+      if (window.AndroidBridge && typeof window.AndroidBridge.onSessionCleared === "function") {
+        window.AndroidBridge.onSessionCleared(tokenPrevio || "");
+      }
+    } catch (e) {}
+    await Swal.fire("Sesión expirada", "Ingresa la contraseña de seguridad nuevamente.", "info");
+    if (esModoAppUnificada()) {
+      window.location.replace("index.html");
+      return;
+    }
+    mostrarPantalla("login");
+    document.getElementById("loginPassInput").value = "";
+  } finally {
+    _expirandoSesion = false;
+  }
+}
+
 // ============ API ============
 async function apiQR(payload, timeoutMs = 20000) {
   const controller = new AbortController();
@@ -493,7 +622,7 @@ async function apiQR(payload, timeoutMs = 20000) {
     if (data.status === "error") throw new Error(data.message || "Error desconocido");
     return data.data;
   } catch (err) {
-    if (err.name === "AbortError") throw new Error("Timeout.");
+    if (err.name === "AbortError") throw new Error("Tiempo de espera agotado.");
     if (err.message && err.message.includes("Failed to fetch")) throw new Error("Sin conexión al servidor.");
     throw err;
   } finally { clearTimeout(timer); }
@@ -527,6 +656,7 @@ document.getElementById("formLogin").addEventListener("submit", async (e) => {
     // 1 sola llamada inicializa sesión + historial + directorio
     const res = await apiQR({ action: "qrInicializarGuardia", password });
     currentToken = res.sessionToken;
+    sesionRecordada = !!recordar;
     historialCache = res.registros || [];
     directorioCache = res.directorio || [];
 
@@ -536,11 +666,14 @@ document.getElementById("formLogin").addEventListener("submit", async (e) => {
       await guardarEnDB(CACHE_DIR_KEY, { directorio: directorioCache });
     } else {
       await borrarDeDB(SESSION_KEY);
+      await borrarDeDB(CACHE_HIST_KEY);
+      await borrarDeDB(CACHE_DIR_KEY);
     }
 
     document.getElementById("loginPassInput").value = "";
     renderHistorial();
     renderDirectorio();
+    inicializarBiometriaGuardia();
     mostrarPantalla("guardia");
   } catch (err) {
     Swal.fire("Error", err.message, "error");
@@ -556,12 +689,26 @@ function cerrarSesion() {
     confirmButtonColor: "#e74c3c"
   }).then(async (r) => {
     if (r.isConfirmed) {
+      const tokenPrevio = currentToken;
+      await cerrarEscaner();
+      cerrarResultado();
+      try { sessionStorage.removeItem(TEMP_SESSION_KEY); } catch (e) {}
       await borrarDeDB(SESSION_KEY);
       await borrarDeDB(CACHE_HIST_KEY);
       await borrarDeDB(CACHE_DIR_KEY);
       currentToken = "";
+      sesionRecordada = false;
       directorioCache = [];
       historialCache = [];
+      try {
+        if (window.AndroidBridge && typeof window.AndroidBridge.onSessionCleared === "function") {
+          window.AndroidBridge.onSessionCleared(tokenPrevio || "");
+        }
+      } catch (e) {}
+      if (esModoAppUnificada()) {
+        window.location.replace("index.html");
+        return;
+      }
       mostrarPantalla("login");
       document.getElementById("loginPassInput").value = "";
       document.getElementById("loginRecordar").checked = true;
@@ -648,7 +795,9 @@ async function cerrarEscaner() {
 
 let ultimoTokenEscaneado = "";
 let ultimoTimestampEscaneo = 0;
-function onQRLeido(token) {
+function onQRLeido(rawToken) {
+  const token = String(rawToken || "").trim().toUpperCase().replace(/\s+/g, "");
+  if (!token) return;
   const ahora = Date.now();
   if (token === ultimoTokenEscaneado && (ahora - ultimoTimestampEscaneo) < 2500) return;
   ultimoTokenEscaneado = token;
@@ -689,16 +838,31 @@ async function validarToken(token) {
     // Refrescar historial en segundo plano sin bloquear el resultado
     cargarHistorial(true);
   } catch (err) {
+    Swal.close();
+    if (esErrorSesionExpirada(err)) {
+      await manejarSesionExpirada();
+      return;
+    }
     Swal.fire("Error", err.message, "error");
   }
 }
 
 // ============ RESULTADO ============
+function vibrarResultado(estado) {
+  try {
+    if (typeof navigator !== "undefined" && typeof navigator.vibrate === "function") {
+      if (estado === "permitido") navigator.vibrate(120);
+      else navigator.vibrate([110, 70, 110]);
+    }
+  } catch (e) {}
+}
+
 function mostrarResultado(res) {
   const full = document.getElementById("resultadoFull");
   const iconEl = document.getElementById("resIcon");
   const titleEl = document.getElementById("resTitle");
   const messageEl = document.getElementById("resMessage");
+  const pushPill = document.getElementById("resPushPill");
   const datosEl = document.getElementById("resDatos");
 
   full.classList.remove("verde", "rojo", "naranja");
@@ -717,17 +881,48 @@ function mostrarResultado(res) {
     titleEl.textContent = res.estado === "revocado" ? "CÓDIGO REVOCADO" : "CÓDIGO INVÁLIDO";
   }
 
+  vibrarResultado(res.estado);
   messageEl.textContent = res.mensaje || "";
+
+  // Mostrar estado real de la notificación push enviada por script_qr v3.2
+  const tipoNorm = String(res.tipo || "").toLowerCase();
+  const mostrarPush = res.estado === "permitido" && tipoNorm === "visitante";
+  if (pushPill) {
+    pushPill.classList.remove("muted", "warn");
+    if (!mostrarPush) {
+      pushPill.classList.add("d-none-lc");
+    } else {
+      const pi = res.pushInfo;
+      if (!pi || pi.enviado) {
+        pushPill.innerHTML = '<i class="fas fa-bell"></i> Residente notificado automáticamente';
+      } else if (pi.motivo === "sin_dispositivos") {
+        pushPill.classList.add("muted");
+        pushPill.innerHTML = '<i class="fas fa-bell-slash"></i> Residente sin notificaciones activas';
+      } else if (pi.motivo === "sin_secreto" || pi.motivo === "no_autorizado") {
+        pushPill.classList.add("warn");
+        pushPill.innerHTML = '<i class="fas fa-exclamation-triangle"></i> Push no configurado en el servidor';
+      } else {
+        pushPill.classList.add("muted");
+        pushPill.innerHTML = '<i class="fas fa-exclamation-circle"></i> No se pudo enviar aviso push';
+      }
+      pushPill.classList.remove("d-none-lc");
+    }
+  }
 
   const d = res.datos;
   if (d) {
     const filas = [];
+    if (tipoNorm === "residente") filas.push(["Tipo", "Residente"]);
+    else if (tipoNorm === "visitante") filas.push(["Tipo", "Visitante"]);
     if (d.casa) filas.push(["Casa", d.casa]);
     if (d.nombreVisitante) filas.push(["Visitante", d.nombreVisitante]);
     if (d.placa) filas.push(["Placa", d.placa]);
     if (d.cantidadPersonas) filas.push(["Personas", String(d.cantidadPersonas)]);
     if (d.expira) filas.push(["Expira", d.expira]);
-    if (d.usosMax > 0) filas.push(["Usos", `${d.usosActuales} / ${d.usosMax}`]);
+    if (tipoNorm === "visitante") {
+      if (d.usosMax > 0) filas.push(["Usos", `${d.usosActuales} / ${d.usosMax}`]);
+      else if (d.usosMax === 0) filas.push(["Usos", `${d.usosActuales || 1} (Ilimitado)`]);
+    }
     if (d.notas) filas.push(["Notas", d.notas]);
     datosEl.innerHTML = filas.map(f => `<div class="fila"><span class="lbl">${f[0]}</span><span class="val">${escapeHtml(f[1])}</span></div>`).join("");
     datosEl.style.display = filas.length ? "block" : "none";
@@ -781,9 +976,13 @@ async function cargarHistorial(silencioso = false) {
   try {
     const res = await apiQR({ action: "qrListarRegistrosDelDia", sessionToken: currentToken, guardia: "Guardia" });
     historialCache = res.registros || [];
-    await guardarEnDB(CACHE_HIST_KEY, { registros: historialCache });
+    if (sesionRecordada) await guardarEnDB(CACHE_HIST_KEY, { registros: historialCache });
     renderHistorial();
   } catch (err) {
+    if (esErrorSesionExpirada(err)) {
+      await manejarSesionExpirada();
+      return;
+    }
     if (!silencioso) cont.innerHTML = `<div class="empty-state"><p>${escapeHtml(err.message)}</p></div>`;
   }
 }
@@ -797,9 +996,13 @@ async function cargarDirectorio(background) {
   try {
     const res = await apiQR({ action: "qrListarDirectorio", sessionToken: currentToken });
     directorioCache = res.directorio || [];
-    await guardarEnDB(CACHE_DIR_KEY, { directorio: directorioCache });
+    if (sesionRecordada) await guardarEnDB(CACHE_DIR_KEY, { directorio: directorioCache });
     renderDirectorio();
   } catch (err) {
+    if (esErrorSesionExpirada(err)) {
+      await manejarSesionExpirada();
+      return;
+    }
     if (!background) {
       cont.innerHTML = `<div class="empty-state"><i class="fas fa-exclamation-triangle" style="color:var(--warning);"></i><p>${escapeHtml(err.message)}</p></div>`;
     }
@@ -848,8 +1051,8 @@ function renderDirectorio() {
           : `<span class="dir-sin-datos">Sin teléfono registrado</span>`}
       </div>
       <div class="dir-actions">
-        <button class="dir-btn call" title="Llamar" ${!telValido ? "disabled" : ""} onclick="llamarCasa('${escapeHtml(telParaLlamar)}')"><i class="fas fa-phone"></i></button>
-        <button class="dir-btn wsp" title="WhatsApp" ${!telValido ? "disabled" : ""} onclick="whatsappCasa('${escapeHtml(telParaWsp)}', '${escapeHtml(d.casa)}')"><i class="fab fa-whatsapp"></i></button>
+        <button class="dir-btn call" title="Llamar" aria-label="Llamar a Casa ${escapeHtml(d.casa)}" ${!telValido ? "disabled" : ""} onclick="llamarCasa('${escapeHtml(telParaLlamar)}')"><i class="fas fa-phone"></i></button>
+        <button class="dir-btn wsp" title="WhatsApp" aria-label="WhatsApp a Casa ${escapeHtml(d.casa)}" ${!telValido ? "disabled" : ""} onclick="whatsappCasa('${escapeHtml(telParaWsp)}', '${escapeHtml(d.casa)}')"><i class="fab fa-whatsapp"></i></button>
       </div>
     </div>`;
   }).join("");
@@ -869,12 +1072,18 @@ async function refrescarPanel(btn) {
     const res = await apiQR({ action: "qrInicializarGuardia", sessionToken: currentToken });
     historialCache = res.registros || [];
     directorioCache = res.directorio || [];
-    await guardarEnDB(CACHE_HIST_KEY, { registros: historialCache });
-    await guardarEnDB(CACHE_DIR_KEY, { directorio: directorioCache });
+    if (sesionRecordada) {
+      await guardarEnDB(CACHE_HIST_KEY, { registros: historialCache });
+      await guardarEnDB(CACHE_DIR_KEY, { directorio: directorioCache });
+    }
     renderHistorial();
     renderDirectorio();
     Swal.fire({ icon: "success", title: "Actualizado", timer: 1200, showConfirmButton: false, toast: true, position: "top-end" });
   } catch (e) {
+    if (esErrorSesionExpirada(e)) {
+      await manejarSesionExpirada();
+      return;
+    }
     Swal.fire("Error", e.message, "error");
   } finally {
     btn.classList.remove("spinning");
@@ -883,12 +1092,44 @@ async function refrescarPanel(btn) {
 
 // ============ AUTO-LOGIN CON OPTIMISTIC UI ============
 document.addEventListener("DOMContentLoaded", async () => {
+  esModoAppUnificada();
+  inicializarBiometriaGuardia();
   mostrarPantalla("espera");
 
   try {
     await abrirDB();
+
+    // Handoff temporal cuando el guardia inicia sesión desde index.html sin marcar "Mantener sesión"
+    let tempSesRaw = null;
+    try {
+      tempSesRaw = sessionStorage.getItem(TEMP_SESSION_KEY);
+      if (tempSesRaw) sessionStorage.removeItem(TEMP_SESSION_KEY);
+    } catch (e) {}
+    if (tempSesRaw) {
+      try {
+        const temp = JSON.parse(tempSesRaw);
+        if (temp && temp.sessionToken) {
+          currentToken = String(temp.sessionToken);
+          sesionRecordada = false;
+          historialCache = Array.isArray(temp.registros) ? temp.registros : [];
+          directorioCache = Array.isArray(temp.directorio) ? temp.directorio : [];
+          try {
+            if (window.AndroidBridge && typeof window.AndroidBridge.onSessionActive === "function") {
+              window.AndroidBridge.onSessionActive("GUARDIA", "", currentToken, QR_SCRIPT_URL);
+            }
+          } catch (e) {}
+          renderHistorial();
+          renderDirectorio();
+          inicializarBiometriaGuardia();
+          mostrarPantalla("guardia");
+          return;
+        }
+      } catch (e) {}
+    }
+
     const ses = await leerDeDB(SESSION_KEY);
     if (ses && ses.recordar === true) {
+      sesionRecordada = true;
       let token = ses.sessionToken;
       // Migración si venía de versión anterior con password
       if (!token && ses.password) {
@@ -902,6 +1143,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         await guardarEnDB(CACHE_DIR_KEY, { directorio: directorioCache });
         renderHistorial();
         renderDirectorio();
+        inicializarBiometriaGuardia();
         mostrarPantalla("guardia");
         return;
       }
@@ -915,6 +1157,7 @@ document.addEventListener("DOMContentLoaded", async () => {
           directorioCache = (dirDB && dirDB.directorio) || [];
           renderHistorial();
           renderDirectorio();
+          inicializarBiometriaGuardia();
           mostrarPantalla("guardia");
 
           // Actualizar en segundo plano
@@ -926,10 +1169,8 @@ document.addEventListener("DOMContentLoaded", async () => {
             renderHistorial();
             renderDirectorio();
           }).catch(async (err) => {
-            if (err.message && (err.message.includes("expirada") || err.message.includes("incorrecta"))) {
-              await borrarDeDB(SESSION_KEY);
-              mostrarPantalla("login");
-              Swal.fire("Sesión expirada", "Ingresa la contraseña nuevamente.", "info");
+            if (esErrorSesionExpirada(err)) {
+              await manejarSesionExpirada();
             }
           });
           return;
@@ -943,16 +1184,20 @@ document.addEventListener("DOMContentLoaded", async () => {
         await guardarEnDB(CACHE_DIR_KEY, { directorio: directorioCache });
         renderHistorial();
         renderDirectorio();
+        inicializarBiometriaGuardia();
         mostrarPantalla("guardia");
         return;
       }
     }
   } catch (e) {
     console.warn("Error auto-login:", e);
+    sesionRecordada = false;
     await borrarDeDB(SESSION_KEY).catch(() => {});
   }
   mostrarPantalla("login");
 });
+
+console.log("La Concordia - Seguridad v3.3 cargada");
 </script>
 </body>
 </html>
