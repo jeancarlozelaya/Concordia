@@ -544,7 +544,10 @@ select.form-control-lc { cursor: pointer; }
 .iframe-ayuda-container { width: 100%; height: 100%; max-width: 1200px; max-height: 95vh; background: #fff; border-radius: var(--radius); box-shadow: 0 20px 60px rgba(0,0,0,0.4); overflow: hidden; position: relative; display: flex; flex-direction: column; animation: modalIframeIn 0.25s ease; }
 @keyframes modalIframeIn { from { opacity: 0; transform: scale(0.95); } to { opacity: 1; transform: scale(1); } }
 .iframe-ayuda-header { background: linear-gradient(135deg, var(--primary), var(--primary-dark)); color: #fff; padding: 10px 16px; display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-shrink: 0; }
-.iframe-ayuda-header .ifa-title { font-weight: 700; font-size: 0.95rem; display: flex; align-items: center; gap: 8px; }
+.iframe-ayuda-header .ifa-left { display: flex; align-items: center; gap: 10px; min-width: 0; flex: 1; }
+.iframe-ayuda-header .ifa-back { background: rgba(255,255,255,0.18); border: 1px solid rgba(255,255,255,0.28); color: #fff; padding: 6px 12px; min-height: 36px; border-radius: 20px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; font-size: 0.82rem; font-weight: 700; transition: var(--transition); flex-shrink: 0; font-family: inherit; }
+.iframe-ayuda-header .ifa-back:hover { background: rgba(255,255,255,0.3); }
+.iframe-ayuda-header .ifa-title { font-weight: 700; font-size: 0.95rem; display: flex; align-items: center; gap: 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .iframe-ayuda-header .ifa-close { background: rgba(255,255,255,0.15); border: none; color: #fff; width: 36px; height: 36px; border-radius: 50%; cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 1rem; transition: var(--transition); flex-shrink: 0; }
 .iframe-ayuda-header .ifa-close:hover { background: rgba(231,76,60,0.4); transform: rotate(90deg); }
 .iframe-ayuda-body { flex: 1; overflow: hidden; position: relative; }
@@ -553,6 +556,7 @@ select.form-control-lc { cursor: pointer; }
   #modalIframeAyuda { padding: 0; }
   .iframe-ayuda-container { border-radius: 0; max-height: 100vh; height: 100vh; max-width: 100%; }
   .iframe-ayuda-header .ifa-title { font-size: 0.85rem; }
+  .iframe-ayuda-header .ifa-back { padding: 5px 10px; font-size: 0.78rem; }
 }
 
 @media (max-width: 768px) {
@@ -675,10 +679,15 @@ select.form-control-lc { cursor: pointer; }
 <div id="modalIframeAyuda">
   <div class="iframe-ayuda-container">
     <div class="iframe-ayuda-header">
-      <div class="ifa-title"><i class="fas fa-question-circle"></i> Menú de Ayuda</div>
-      <button class="ifa-close" onclick="cerrarAyudaIframe()" title="Cerrar"><i class="fas fa-times"></i></button>
+      <div class="ifa-left">
+        <button type="button" id="btnVolverAyudaIframe" class="ifa-back d-none-lc" onclick="volverAlMenuAyudaIframe()" title="Volver al Menú de Ayuda">
+          <i class="fas fa-arrow-left"></i> Volver
+        </button>
+        <div class="ifa-title" id="ifaTitleAyuda"><i class="fas fa-question-circle"></i> Menú de Ayuda</div>
+      </div>
+      <button type="button" class="ifa-close" onclick="cerrarAyudaIframe()" title="Cerrar"><i class="fas fa-times"></i></button>
     </div>
-    <div class="iframe-ayuda-body"><iframe id="iframeAyuda" src="about:blank" title="Menú de Ayuda"></iframe></div>
+    <div class="iframe-ayuda-body"><iframe id="iframeAyuda" src="about:blank" title="Menú de Ayuda" onload="_onIframeAyudaLoad()"></iframe></div>
   </div>
 </div>
 
@@ -1079,7 +1088,7 @@ select.form-control-lc { cursor: pointer; }
         <div class="card-lc-title" style="justify-content: space-between; flex-wrap: wrap; gap: 8px;">
           <span><i class="fas fa-bullhorn"></i> Comunicados a Vecinos</span>
           <div style="display: flex; gap: 6px; flex-wrap: wrap;">
-            <button type="button" class="btn-lc btn-lc-ghost btn-lc-sm" style="width: auto;" onclick="cargarAvisos('ADMIN', true, this)" title="Actualizar avisos"><i class="fas fa-sync-alt"></i>Actualizar</button>
+            <button type="button" class="btn-lc btn-lc-ghost btn-lc-sm" style="width: auto;" onclick="cargarAvisos('ADMIN', true, this)" title="Actualizar avisos"><i class="fas fa-sync-alt"></i> Actualizar</button>
             <button type="button" class="btn-lc btn-lc-primary btn-lc-sm" style="width: auto;" onclick="abrirModalNuevoAviso()"><i class="fas fa-paper-plane"></i> Nuevo Aviso</button>
           </div>
         </div>
@@ -1934,21 +1943,138 @@ function mostrarPantalla(cual) {
   else if (cual === "completarPerfil") document.getElementById("pantallaCompletarPerfil").classList.add("show");
 }
 
+let _iframeAyudaEnSubpagina = false;
+
+function _actualizarHeaderAyudaIframe(enSubpagina, tituloSubpagina) {
+  _iframeAyudaEnSubpagina = !!enSubpagina;
+  const btnBack = document.getElementById("btnVolverAyudaIframe");
+  const titleEl = document.getElementById("ifaTitleAyuda");
+  if (btnBack) btnBack.classList.toggle("d-none-lc", !_iframeAyudaEnSubpagina);
+  if (titleEl) {
+    titleEl.textContent = "";
+    const ico = document.createElement("i");
+    ico.className = _iframeAyudaEnSubpagina ? "fas fa-user-shield" : "fas fa-question-circle";
+    titleEl.appendChild(ico);
+    titleEl.appendChild(document.createTextNode(" " + (_iframeAyudaEnSubpagina ? (tituloSubpagina || "Política de Privacidad") : "Menú de Ayuda")));
+  }
+}
+
+function _adaptarSubpaginaAyudaIframe(doc) {
+  if (!doc || !doc.head || !doc.body) return;
+  if (!doc.getElementById("lc-privacidad-responsive")) {
+    const style = doc.createElement("style");
+    style.id = "lc-privacidad-responsive";
+    style.textContent = [
+      "html, body { max-width: 100% !important; overflow-x: hidden !important; box-sizing: border-box !important; }",
+      "*, *::before, *::after { box-sizing: border-box !important; }",
+      "main, header, footer, section, article, .container, .wrap, .wrapper, .content, .card, .sheet, .box { max-width: 100% !important; min-width: 0 !important; }",
+      "p, li, a, h1, h2, h3, h4 { overflow-wrap: break-word; word-wrap: break-word; }",
+      "img, svg, pre, code { max-width: 100% !important; height: auto; }",
+      "pre { overflow-x: auto !important; }",
+      ".lc-table-scroll { display: block !important; width: 100% !important; max-width: 100% !important; overflow-x: auto !important; -webkit-overflow-scrolling: touch !important; margin: 12px 0 !important; border-radius: 10px; border: 1px solid rgba(15,58,102,0.12); background: #fff; }",
+      ".lc-table-scroll > table { width: 100% !important; min-width: 0 !important; margin: 0 !important; border-collapse: collapse !important; font-size: 0.84rem !important; }",
+      ".lc-table-scroll th, .lc-table-scroll td { min-width: 90px; padding: 8px 10px !important; white-space: normal !important; overflow-wrap: break-word !important; word-break: normal !important; vertical-align: top !important; }",
+      "@media (max-width: 600px) { .lc-table-scroll > table { font-size: 0.8rem !important; } .lc-table-scroll th, .lc-table-scroll td { min-width: 82px; padding: 7px 8px !important; } }"
+    ].join("\n");
+    doc.head.appendChild(style);
+  }
+  doc.querySelectorAll("table").forEach(tbl => {
+    if (tbl.closest(".lc-table-scroll")) return;
+    const wrap = doc.createElement("div");
+    wrap.className = "lc-table-scroll";
+    tbl.parentNode.insertBefore(wrap, tbl);
+    wrap.appendChild(tbl);
+  });
+}
+
+function _onIframeAyudaLoad() {
+  const iframe = document.getElementById("iframeAyuda");
+  if (!iframe) return;
+  try {
+    const href = String(iframe.contentWindow && iframe.contentWindow.location && iframe.contentWindow.location.href || "");
+    if (!href || href === "about:blank") {
+      _actualizarHeaderAyudaIframe(false);
+      return;
+    }
+    const path = String(iframe.contentWindow.location.pathname || "").toLowerCase();
+    const esPrivacidad = path.indexOf("privacidad") !== -1;
+    const esAyuda = path.indexOf("ayuda") !== -1;
+    if (esPrivacidad || !esAyuda) {
+      _actualizarHeaderAyudaIframe(true, esPrivacidad ? "Política de Privacidad" : "Información");
+      _adaptarSubpaginaAyudaIframe(iframe.contentDocument);
+    } else {
+      _actualizarHeaderAyudaIframe(false);
+    }
+  } catch (e) {
+    // Si la subpágina no es same-origin, conservar estado notificado por postMessage
+  }
+}
+
+function volverAlMenuAyudaIframe() {
+  const iframe = document.getElementById("iframeAyuda");
+  _actualizarHeaderAyudaIframe(false);
+  if (!iframe) return;
+  try {
+    iframe.contentWindow.location.replace("Menú Ayuda.html#acerca");
+  } catch (e) {
+    iframe.src = "Menú Ayuda.html#acerca";
+  }
+}
+
 function abrirAyudaIframe() {
   const modal = document.getElementById("modalIframeAyuda");
   const iframe = document.getElementById("iframeAyuda");
-  if (!iframe.src || iframe.src === "about:blank" || iframe.src === window.location.href) iframe.src = "Menú Ayuda.html";
-  modal.classList.add("show"); document.body.style.overflow = "hidden";
+  let necesitaRecarga = !iframe.src || iframe.src === "about:blank" || iframe.src === window.location.href || _iframeAyudaEnSubpagina;
+  if (!necesitaRecarga) {
+    try {
+      const path = String(iframe.contentWindow && iframe.contentWindow.location && iframe.contentWindow.location.pathname || "").toLowerCase();
+      if (!path || path.indexOf("ayuda") === -1) necesitaRecarga = true;
+    } catch (e) {
+      necesitaRecarga = true;
+    }
+  }
+  if (necesitaRecarga) {
+    _actualizarHeaderAyudaIframe(false);
+    iframe.src = "Menú Ayuda.html";
+  }
+  modal.classList.add("show");
+  document.body.style.overflow = "hidden";
 }
+
 function cerrarAyudaIframe() {
   document.getElementById("modalIframeAyuda").classList.remove("show");
   document.body.style.overflow = "";
+  const iframe = document.getElementById("iframeAyuda");
+  let enOtraPagina = _iframeAyudaEnSubpagina;
+  if (!enOtraPagina && iframe) {
+    try {
+      const path = String(iframe.contentWindow && iframe.contentWindow.location && iframe.contentWindow.location.pathname || "").toLowerCase();
+      if (path && path !== "blank" && path.indexOf("ayuda") === -1) enOtraPagina = true;
+    } catch (e) {
+      enOtraPagina = true;
+    }
+  }
+  if (enOtraPagina && iframe) {
+    _actualizarHeaderAyudaIframe(false);
+    iframe.src = "about:blank";
+  }
 }
+
 window.addEventListener("message", (event) => {
-  if (event && event.data && event.data.tipo === "cerrarAyudaIframe") cerrarAyudaIframe();
+  if (!event || !event.data) return;
+  const iframe = document.getElementById("iframeAyuda");
+  if (iframe && iframe.contentWindow && event.source !== iframe.contentWindow) return;
+  if (event.data.tipo === "cerrarAyudaIframe") {
+    cerrarAyudaIframe();
+  } else if (event.data.tipo === "ayudaNavegandoSubpagina") {
+    _actualizarHeaderAyudaIframe(true, String(event.data.titulo || "Política de Privacidad").slice(0, 60));
+  }
 });
 document.addEventListener("keydown", (e) => {
-  if (e.key === "Escape" && document.getElementById("modalIframeAyuda").classList.contains("show")) cerrarAyudaIframe();
+  if (e.key === "Escape" && document.getElementById("modalIframeAyuda").classList.contains("show")) {
+    if (_iframeAyudaEnSubpagina) volverAlMenuAyudaIframe();
+    else cerrarAyudaIframe();
+  }
 });
 
 // =========================================================================
@@ -4964,7 +5090,7 @@ async function eliminarAvisoAdmin(id) {
   } catch (err) { Swal.fire("Error", err.message, "error"); }
 }
 
-console.log("La Concordia - App v29 cargada");
+console.log("La Concordia - App v30 cargada");
 </script>
 
 </body>
