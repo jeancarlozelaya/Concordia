@@ -746,17 +746,17 @@ select.form-control-lc { cursor: pointer; }
     </div>
 
     <div class="nav-pills-lc">
-      <button class="nav-pill active" data-tab="meses"><i class="fas fa-calendar-alt"></i> Meses</button>
+      <button class="nav-pill active" data-tab="avisos"><i class="fas fa-bullhorn"></i> Avisos <span class="pill-badge d-none-lc" id="badgeAvisosVecino">0</span></button>
+      <button class="nav-pill" data-tab="meses"><i class="fas fa-calendar-alt"></i> Meses</button>
       <button class="nav-pill" data-tab="historial"><i class="fas fa-history"></i> Mi Historial</button>
       <button class="nav-pill" data-tab="movimientos"><i class="fas fa-exchange-alt"></i> Movimientos</button>
       <button class="nav-pill" data-tab="matriz"><i class="fas fa-table"></i> Matriz de Pago</button>
       <button class="nav-pill" data-tab="estadocuenta"><i class="fas fa-file-invoice"></i> Estado de Cuenta</button>
       <button class="nav-pill" data-tab="datosdeposito"><i class="fas fa-university"></i> Datos de Depósito</button>
       <button class="nav-pill" data-tab="accesosqr"><i class="fas fa-qrcode"></i> Accesos QR</button>
-      <button class="nav-pill" data-tab="avisos"><i class="fas fa-bullhorn"></i> Avisos</button>
     </div>
 
-    <div id="vecinoTabMeses" class="vecino-tab">
+    <div id="vecinoTabMeses" class="vecino-tab d-none-lc">
       <div class="card-lc">
         <div class="card-lc-title"><i class="fas fa-calendar-check"></i> Calendario de Pagos</div>
         <div class="year-nav">
@@ -883,9 +883,12 @@ select.form-control-lc { cursor: pointer; }
       </div>
     </div>
 
-    <div id="vecinoTabAvisos" class="vecino-tab d-none-lc">
+    <div id="vecinoTabAvisos" class="vecino-tab">
       <div class="card-lc">
-        <div class="card-lc-title"><i class="fas fa-bullhorn"></i> Avisos de la Colonia</div>
+        <div class="card-lc-title" style="justify-content: space-between; flex-wrap: wrap; gap: 8px;">
+          <span><i class="fas fa-bullhorn"></i> Avisos de la Colonia</span>
+          <button type="button" class="btn-lc btn-lc-ghost btn-lc-sm" style="width: auto;" onclick="cargarAvisos('VECINO', true, this)" title="Actualizar avisos"><i class="fas fa-sync-alt"></i> Actualizar</button>
+        </div>
         <div id="vecinoListaAvisos" class="mov-list"></div>
       </div>
     </div>
@@ -911,16 +914,16 @@ select.form-control-lc { cursor: pointer; }
 
   <div class="container-main">
     <div class="nav-pills-lc">
-      <button class="nav-pill active" data-tab="pendientes"><i class="fas fa-clock"></i> Pendientes <span class="pill-badge d-none-lc" id="badgePendientes">0</span></button>
+      <button class="nav-pill active" data-tab="avisos"><i class="fas fa-bullhorn"></i> Avisos</button>
+      <button class="nav-pill" data-tab="pendientes"><i class="fas fa-clock"></i> Pendientes <span class="pill-badge d-none-lc" id="badgePendientes">0</span></button>
       <button class="nav-pill" data-tab="casas"><i class="fas fa-home"></i> Casas</button>
       <button class="nav-pill" data-tab="estado"><i class="fas fa-table"></i> Matriz de Pago</button>
       <button class="nav-pill" data-tab="movimientos"><i class="fas fa-list"></i> Movimientos</button>
       <button class="nav-pill" data-tab="egresos"><i class="fas fa-money-bill-wave"></i> Egresos e Intereses</button>
       <button class="nav-pill" data-tab="estadocuenta"><i class="fas fa-file-invoice"></i> Estado de Cuenta</button>
-      <button class="nav-pill" data-tab="avisos"><i class="fas fa-bullhorn"></i> Avisos</button>
     </div>
 
-    <div id="adminTabPendientes" class="admin-tab">
+    <div id="adminTabPendientes" class="admin-tab d-none-lc">
       <div style="margin-bottom: 14px;">
         <button type="button" class="btn-resumen-toggle" id="btnToggleResumenAdmin" onclick="toggleResumenFinanciero('admin')">
           <span><i class="fas fa-chart-pie me-2"></i><span id="txtResumenAdmin">+ Resumen Financiero</span></span>
@@ -1034,11 +1037,14 @@ select.form-control-lc { cursor: pointer; }
       </div>
     </div>
 
-    <div id="adminTabAvisos" class="admin-tab d-none-lc">
+    <div id="adminTabAvisos" class="admin-tab">
       <div class="card-lc">
-        <div class="card-lc-title" style="justify-content: space-between;">
+        <div class="card-lc-title" style="justify-content: space-between; flex-wrap: wrap; gap: 8px;">
           <span><i class="fas fa-bullhorn"></i> Comunicados a Vecinos</span>
-          <button class="btn-lc btn-lc-primary btn-lc-sm" style="width: auto;" onclick="abrirModalNuevoAviso()"><i class="fas fa-paper-plane"></i> Nuevo Aviso</button>
+          <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+            <button type="button" class="btn-lc btn-lc-ghost btn-lc-sm" style="width: auto;" onclick="cargarAvisos('ADMIN', true, this)" title="Actualizar avisos"><i class="fas fa-sync-alt"></i></button>
+            <button type="button" class="btn-lc btn-lc-primary btn-lc-sm" style="width: auto;" onclick="abrirModalNuevoAviso()"><i class="fas fa-paper-plane"></i> Nuevo Aviso</button>
+          </div>
         </div>
         <div id="adminListaAvisos" class="mov-list"></div>
       </div>
@@ -1047,6 +1053,56 @@ select.form-control-lc { cursor: pointer; }
 </div>
 
 <!-- MODALES -->
+<div class="modal fade modal-lc" id="modalNuevoAviso" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title"><i class="fas fa-bullhorn me-2"></i>Nuevo Comunicado</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+      </div>
+      <div class="modal-body">
+        <form id="formNuevoAviso" onsubmit="return false;">
+          <div class="mb-3-lc">
+            <label class="form-label-lc" for="avisoTituloInput">Título <span style="color: var(--danger);">*</span></label>
+            <input type="text" class="form-control-lc" id="avisoTituloInput" placeholder="Ej: Corte de agua programado" maxlength="120" required>
+          </div>
+          <div class="mb-3-lc">
+            <label class="form-label-lc" for="avisoPrioridadInput">Prioridad</label>
+            <select class="form-control-lc" id="avisoPrioridadInput">
+              <option value="normal">📌 Normal</option>
+              <option value="importante">📢 Importante</option>
+              <option value="urgente">🚨 Urgente</option>
+            </select>
+          </div>
+          <div class="mb-3-lc">
+            <label class="form-label-lc" for="avisoMensajeInput">Mensaje <span style="color: var(--danger);">*</span></label>
+            <textarea class="form-control-lc" id="avisoMensajeInput" rows="4" placeholder="Escribe el mensaje para todos los vecinos..." maxlength="800" required></textarea>
+          </div>
+          <div class="mb-3-lc">
+            <label class="form-label-lc">Imagen adjunta (opcional)</label>
+            <div class="comprobante-bloque" id="avisoImagenBloque">
+              <div class="comprobante-dropzone" id="avisoImagenDropzone" onclick="document.getElementById('inputImagenAviso').click()">
+                <i class="fas fa-image"></i>
+                <div class="dz-titulo">Toca para adjuntar una imagen</div>
+                <div class="dz-subtitulo">JPG, PNG o WebP (se incluye en la notificación push)</div>
+              </div>
+              <input type="file" id="inputImagenAviso" accept="image/*" style="display: none;">
+              <div id="avisoImagenPreview" class="comprobante-grid"></div>
+            </div>
+          </div>
+          <div class="alert-lc info" style="margin-bottom: 0;">
+            <i class="fas fa-bell"></i>
+            <div>Al publicar, se enviará una <strong>notificación push</strong> automáticamente a todos los vecinos activos.</div>
+          </div>
+        </form>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn-lc btn-lc-ghost btn-lc-sm" data-bs-dismiss="modal">Cancelar</button>
+        <button type="button" class="btn-lc btn-lc-primary" id="btnPublicarAviso" onclick="publicarAvisoDesdeModal()"><i class="fas fa-paper-plane"></i> Publicar aviso</button>
+      </div>
+    </div>
+  </div>
+</div>
 <div class="modal fade modal-lc" id="modalAportacion" tabindex="-1" aria-hidden="true">
   <div class="modal-dialog modal-dialog-centered">
     <div class="modal-content">
@@ -1742,8 +1798,16 @@ function mostrarPantalla(cual) {
   document.getElementById("pantallaCompletarPerfil").classList.remove("show");
   if (cual === "espera") document.getElementById("pantallaEspera").classList.remove("d-none-lc");
   else if (cual === "login") document.getElementById("pantallaLogin").classList.remove("d-none-lc");
-  else if (cual === "vecino") document.getElementById("pantallaVecino").classList.remove("d-none-lc");
-  else if (cual === "admin") document.getElementById("pantallaAdmin").classList.remove("d-none-lc");
+  else if (cual === "vecino") {
+    document.getElementById("pantallaVecino").classList.remove("d-none-lc");
+    _inicializarAvisosAlEntrar("VECINO");
+    _consumirRutaPushPendiente();
+  }
+  else if (cual === "admin") {
+    document.getElementById("pantallaAdmin").classList.remove("d-none-lc");
+    _inicializarAvisosAlEntrar("ADMIN");
+    _consumirRutaPushPendiente();
+  }
   else if (cual === "completarPerfil") document.getElementById("pantallaCompletarPerfil").classList.add("show");
 }
 
@@ -1877,10 +1941,15 @@ async function _refrescarGenerico(btn, cargar) {
 async function refrescarPanelVecino(btn) {
   if (!state.casa) return;
   await _refrescarGenerico(btn, cargarVistaVecino);
+  await cargarAvisos("VECINO", true);
   if (!document.getElementById("vecinoTabAccesosQR").classList.contains("d-none-lc")) cargarAccesosQR(true);
   else _qrState.cargado = false;
 }
-async function refrescarPanelAdmin(btn) { if (state.esAdmin) await _refrescarGenerico(btn, cargarVistaAdmin); }
+async function refrescarPanelAdmin(btn) {
+  if (!state.esAdmin) return;
+  await _refrescarGenerico(btn, cargarVistaAdmin);
+  await cargarAvisos("ADMIN", true);
+}
 
 // =========================================================================
 // AUTO-LOGIN CON OPTIMISTIC UI
@@ -2091,6 +2160,11 @@ async function cargarVistaVecino(forzar = false) {
       forzarRecarga: forzar
     });
     state.datosVecino = res;
+    if (Array.isArray(res.avisos)) {
+      _guardarAvisosCacheLocal(res.avisos, true);
+      _avisosSincronizadosEnSesion = true;
+      _renderizarAvisos("VECINO", _leerAvisosCacheLocal());
+    }
     renderVecino();
   } catch (err) { Swal.fire("Error", err.message, "error"); }
 }
@@ -2250,7 +2324,7 @@ document.querySelectorAll("#pantallaVecino .nav-pill").forEach(btn => {
     else if (tab === "estadocuenta") { document.getElementById("vecinoTabEstadoCuenta").classList.remove("d-none-lc"); actualizarNavAnioEdoCuentaVecino(); }
     else if (tab === "datosdeposito") document.getElementById("vecinoTabDatosDeposito").classList.remove("d-none-lc");
     else if (tab === "accesosqr") { document.getElementById("vecinoTabAccesosQR").classList.remove("d-none-lc"); cargarAccesosQR(); }
-    else if (tab === "avisos") { document.getElementById("vecinoTabAvisos").classList.remove("d-none-lc"); cargarAvisos("VECINO"); }
+    else if (tab === "avisos") { document.getElementById("vecinoTabAvisos").classList.remove("d-none-lc"); cargarAvisos("VECINO", false); }
   });
 });
 
@@ -2916,6 +2990,8 @@ async function cargarVistaAdmin(forzar = false) {
     document.getElementById("pantallaAdmin").classList.remove("d-none-lc");
     document.getElementById("pantallaEspera").classList.add("d-none-lc");
     document.getElementById("pantallaCompletarPerfil").classList.remove("show");
+    _renderizarAvisos("ADMIN", _leerAvisosCacheLocal());
+    _consumirRutaPushPendiente();
     const hoy = new Date().getFullYear();
     state.anioMatrizAdmin = hoy; state.anioEdoCuentaAdmin = hoy;
 
@@ -2942,6 +3018,11 @@ async function cargarVistaAdmin(forzar = false) {
       cacheSet("admin_movs", { movimientos: state.datosAdmin.movimientos }, _versionLocal)
     ]);
 
+    if (Array.isArray(todo.avisos)) {
+      _guardarAvisosCacheLocal(todo.avisos, true);
+      _avisosSincronizadosEnSesion = true;
+      _renderizarAvisos("ADMIN", _leerAvisosCacheLocal());
+    }
     renderCasasAdmin(); renderMovimientosAdmin(); renderEgresosAdmin(); renderInteresesAdmin();
     actualizarStatsAdmin(); actualizarNavAnioEdoCuenta(); actualizarNavAnioMatriz();
   } catch (err) { Swal.fire("Error", err.message || "Error desconocido", "error"); }
@@ -2985,7 +3066,7 @@ document.querySelectorAll("#pantallaAdmin .nav-pill").forEach(btn => {
     else if (tab === "movimientos") document.getElementById("adminTabMovimientos").classList.remove("d-none-lc");
     else if (tab === "egresos") { document.getElementById("adminTabEgresos").classList.remove("d-none-lc"); renderEgresosAdmin(); renderInteresesAdmin(); }
     else if (tab === "estadocuenta") document.getElementById("adminTabEstadoCuenta").classList.remove("d-none-lc");
-    else if (tab === "avisos") { document.getElementById("adminTabAvisos").classList.remove("d-none-lc"); cargarAvisos("ADMIN"); }
+    else if (tab === "avisos") { document.getElementById("adminTabAvisos").classList.remove("d-none-lc"); cargarAvisos("ADMIN", false); }
   });
 });
 
@@ -4194,86 +4275,451 @@ const swalObserver = new MutationObserver(() => {
 swalObserver.observe(document.body, { childList: true, subtree: true });
 
 // =========================================================================
-// COMUNICADOS / AVISOS DE LA COLONIA
+// COMUNICADOS / AVISOS DE LA COLONIA (CACHÉ INSTANTÁNEO + PUSH + IMÁGENES)
 // =========================================================================
-async function cargarAvisos(rol) {
+const AVISOS_STORAGE_KEY = "lc_avisos_cache_v1";
+const AVISOS_SEEN_KEY = "lc_last_seen_aviso_id_v1";
+const AVISOS_MAX_LOCAL = 40;
+let _avisosSincronizadosEnSesion = false;
+let _avisoImagenBase64 = "";
+
+function _normalizarAvisoItem(a) {
+  if (!a || typeof a !== "object") return null;
+  const id = String(a.id || a.avisoId || "").trim();
+  if (!id) return null;
+  const prioRaw = String(a.prioridad || "normal").trim().toLowerCase();
+  const prioridad = ["normal", "importante", "urgente"].includes(prioRaw) ? prioRaw : "normal";
+  return {
+    id,
+    titulo: String(a.titulo || a.title || "").trim(),
+    mensaje: String(a.mensaje || a.body || "").trim(),
+    prioridad,
+    fechaISO: String(a.fechaISO || "").trim(),
+    fechaLegible: String(a.fechaLegible || "").trim(),
+    publicadoPor: String(a.publicadoPor || "Tesorería").trim() || "Tesorería",
+    imagenUrl: String(a.imagenUrl || "").trim()
+  };
+}
+
+function _ordenarAvisosDesc(lista) {
+  return lista.sort((a, b) => {
+    const ta = a.fechaISO ? Date.parse(a.fechaISO) : 0;
+    const tb = b.fechaISO ? Date.parse(b.fechaISO) : 0;
+    if (tb !== ta) return (isNaN(tb) ? 0 : tb) - (isNaN(ta) ? 0 : ta);
+    return String(b.id).localeCompare(String(a.id));
+  });
+}
+
+function _leerAvisosCacheLocal() {
+  const mapa = new Map();
+  try {
+    const rawLs = localStorage.getItem(AVISOS_STORAGE_KEY);
+    if (rawLs) {
+      const arr = JSON.parse(rawLs);
+      if (Array.isArray(arr)) {
+        arr.forEach(item => {
+          const norm = _normalizarAvisoItem(item);
+          if (norm) mapa.set(norm.id, norm);
+        });
+      }
+    }
+  } catch (e) {}
+
+  try {
+    if (window.AndroidBridge && typeof window.AndroidBridge.getCachedAvisosJson === "function") {
+      const rawAndroid = window.AndroidBridge.getCachedAvisosJson();
+      if (rawAndroid) {
+        const arrA = JSON.parse(rawAndroid);
+        if (Array.isArray(arrA)) {
+          arrA.forEach(item => {
+            const norm = _normalizarAvisoItem(item);
+            if (!norm) return;
+            const prev = mapa.get(norm.id);
+            if (!prev) {
+              mapa.set(norm.id, norm);
+            } else if (!prev.imagenUrl && norm.imagenUrl) {
+              mapa.set(norm.id, norm);
+            }
+          });
+        }
+      }
+    }
+  } catch (e) {}
+
+  return _ordenarAvisosDesc(Array.from(mapa.values())).slice(0, AVISOS_MAX_LOCAL);
+}
+
+function _guardarAvisosCacheLocal(lista, autoritativo = false) {
+  const normalizados = [];
+  const vistos = new Set();
+  (Array.isArray(lista) ? lista : []).forEach(item => {
+    const norm = _normalizarAvisoItem(item);
+    if (norm && !vistos.has(norm.id)) {
+      vistos.add(norm.id);
+      normalizados.push(norm);
+    }
+  });
+  let finalList = normalizados;
+  if (!autoritativo) {
+    const existentes = _leerAvisosCacheLocal();
+    existentes.forEach(item => {
+      if (!vistos.has(item.id)) {
+        vistos.add(item.id);
+        finalList.push(item);
+      }
+    });
+  }
+  finalList = _ordenarAvisosDesc(finalList).slice(0, AVISOS_MAX_LOCAL);
+  const serialized = JSON.stringify(finalList);
+  try { localStorage.setItem(AVISOS_STORAGE_KEY, serialized); } catch (e) {}
+  try {
+    if (window.AndroidBridge && typeof window.AndroidBridge.saveCachedAvisosJson === "function") {
+      window.AndroidBridge.saveCachedAvisosJson(serialized);
+    }
+  } catch (e) {}
+  _actualizarBadgeAvisosVecino(finalList);
+  return finalList;
+}
+
+function _marcarAvisosComoLeidos(lista) {
+  const items = Array.isArray(lista) ? lista : _leerAvisosCacheLocal();
+  if (items.length > 0) {
+    try { localStorage.setItem(AVISOS_SEEN_KEY, items[0].id); } catch (e) {}
+  }
+  const badge = document.getElementById("badgeAvisosVecino");
+  if (badge) badge.classList.add("d-none-lc");
+}
+
+function _actualizarBadgeAvisosVecino(lista) {
+  const badge = document.getElementById("badgeAvisosVecino");
+  if (!badge) return;
+  const tabEl = document.getElementById("vecinoTabAvisos");
+  const pVec = document.getElementById("pantallaVecino");
+  const estaViendoAvisos = pVec && !pVec.classList.contains("d-none-lc") && tabEl && !tabEl.classList.contains("d-none-lc");
+  const items = Array.isArray(lista) ? lista : _leerAvisosCacheLocal();
+  if (estaViendoAvisos) {
+    _marcarAvisosComoLeidos(items);
+    return;
+  }
+  let lastSeen = "";
+  try { lastSeen = localStorage.getItem(AVISOS_SEEN_KEY) || ""; } catch (e) {}
+  if (!items.length || !lastSeen) {
+    badge.classList.add("d-none-lc");
+    return;
+  }
+  let nuevos = 0;
+  for (let i = 0; i < items.length; i++) {
+    if (items[i].id === lastSeen) break;
+    nuevos++;
+  }
+  if (nuevos > 0) {
+    badge.textContent = nuevos > 9 ? "9+" : String(nuevos);
+    badge.classList.remove("d-none-lc");
+  } else {
+    badge.classList.add("d-none-lc");
+  }
+}
+
+function _normalizarImagenAvisoUrl(url) {
+  const u = String(url || "").trim();
+  if (!u) return "";
+  const matchD = u.match(/\/d\/([a-zA-Z0-9_-]+)/);
+  const matchId = u.match(/[?&]id=([a-zA-Z0-9_-]+)/);
+  const fileId = (matchD && matchD[1]) || (matchId && matchId[1]);
+  if (fileId && u.includes("drive.google.com")) {
+    return `https://drive.google.com/thumbnail?id=${fileId}&sz=w1200`;
+  }
+  return u;
+}
+
+function _renderizarAvisos(rol, lista, highlightId = "") {
   const contId = rol === "ADMIN" ? "adminListaAvisos" : "vecinoListaAvisos";
   const cont = document.getElementById(contId);
   if (!cont) return;
-  cont.innerHTML = `<div class="text-center p-4"><div class="spinner-border text-primary" role="status"></div></div>`;
+  const items = Array.isArray(lista) ? lista : [];
+  if (items.length === 0) {
+    cont.innerHTML = `<div class="empty-state"><i class="fas fa-bullhorn"></i><p>No hay avisos publicados aún.</p></div>`;
+    if (rol === "VECINO") _actualizarBadgeAvisosVecino([]);
+    return;
+  }
+  window.__avisosImgMap = window.__avisosImgMap || {};
+  cont.innerHTML = items.map(a => {
+    const color = a.prioridad === "urgente" ? "#e74c3c" : (a.prioridad === "importante" ? "#f39c12" : "#1a5490");
+    const etiq = a.prioridad === "urgente" ? "Urgente" : (a.prioridad === "importante" ? "Importante" : "Aviso");
+    const imgSrc = _normalizarImagenAvisoUrl(a.imagenUrl);
+    let imgHtml = "";
+    if (imgSrc) {
+      window.__avisosImgMap[a.id] = a.imagenUrl;
+      imgHtml = `
+        <div style="margin: 8px 0 6px 0;">
+          <img src="${escapeHtml(imgSrc)}" alt="Imagen del aviso" loading="lazy"
+               onclick="verImagenAviso('${escapeHtml(a.id)}')"
+               onerror="this.style.display='none'"
+               style="width:100%; max-height:280px; object-fit:cover; border-radius:10px; border:1px solid #e2e8f0; cursor:pointer; display:block;">
+          <div style="font-size:0.74rem; color:#718096; margin-top:4px;"><i class="fas fa-search-plus me-1"></i>Toca la imagen para ampliarla</div>
+        </div>`;
+    }
+    const btnDel = rol === "ADMIN"
+      ? `<button type="button" class="btn-lc btn-lc-danger btn-lc-sm" style="width:auto; padding:5px 12px; font-size:0.78rem;" onclick="eliminarAvisoAdmin('${escapeHtml(a.id)}')" title="Eliminar aviso"><i class="fas fa-trash"></i> Eliminar</button>`
+      : "";
+    const isHighlighted = highlightId && a.id === highlightId;
+    const bgStyle = isHighlighted ? "background: rgba(26,84,144,0.08);" : "";
+    return `
+      <div class="mov-item" data-aviso-id="${escapeHtml(a.id)}" style="border-left:4px solid ${color}; align-items:stretch; flex-direction:column; gap:6px; ${bgStyle}">
+        <div class="mov-body" style="width:100%;">
+          <div class="mov-title" style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+            <span style="background:${color}; color:#fff; font-size:0.68rem; font-weight:800; padding:2px 8px; border-radius:999px; text-transform:uppercase;">${etiq}</span>
+            <span>${escapeHtml(a.titulo)}</span>
+          </div>
+          <div style="font-size:0.88rem; color:#2c3e50; margin:6px 0; white-space:pre-wrap; line-height:1.45;">${escapeHtml(a.mensaje)}</div>
+          ${imgHtml}
+          <div class="mov-meta" style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; margin-top:6px;">
+            <span><i class="far fa-clock"></i> ${escapeHtml(a.fechaLegible)}</span>
+            ${btnDel}
+          </div>
+        </div>
+      </div>`;
+  }).join("");
+
+  if (rol === "VECINO") _actualizarBadgeAvisosVecino(items);
+  if (highlightId) {
+    const card = cont.querySelector(`[data-aviso-id="${CSS.escape(highlightId)}"]`);
+    if (card) card.scrollIntoView({ behavior: "smooth", block: "center" });
+  }
+}
+
+function verImagenAviso(avisoId) {
+  const url = window.__avisosImgMap && window.__avisosImgMap[avisoId];
+  if (url) verComprobante(url);
+}
+
+function _inicializarAvisosAlEntrar(rol) {
+  const cached = _leerAvisosCacheLocal();
+  _renderizarAvisos(rol, cached);
+  if (cached.length === 0 && !_avisosSincronizadosEnSesion) {
+    cargarAvisos(rol, true);
+  }
+}
+
+async function cargarAvisos(rol, forzar = false, btnEl = null) {
+  const contId = rol === "ADMIN" ? "adminListaAvisos" : "vecinoListaAvisos";
+  const cont = document.getElementById(contId);
+  if (!cont) return;
+
+  const cached = _leerAvisosCacheLocal();
+  if (cached.length > 0) {
+    _renderizarAvisos(rol, cached);
+    if (!forzar) return;
+  } else if (!forzar && _avisosSincronizadosEnSesion) {
+    _renderizarAvisos(rol, []);
+    return;
+  }
+
+  const icon = btnEl ? btnEl.querySelector("i") : null;
+  if (icon) icon.classList.add("fa-spin");
+  if (btnEl) btnEl.disabled = true;
+  if (cached.length === 0) {
+    cont.innerHTML = `<div class="text-center p-4"><div class="spinner-border text-primary" role="status"></div></div>`;
+  }
+
   try {
     const payload = rol === "ADMIN"
       ? { action: "listarAvisos", rol: "ADMIN", sessionToken: state.adminToken }
       : { action: "listarAvisos", rol: "VECINO", casa: state.casa, sessionToken: state.sessionToken };
     const res = await apiCall(payload);
-    const lista = res.avisos || [];
-    if (lista.length === 0) {
-      cont.innerHTML = `<div class="empty-state"><i class="fas fa-bullhorn"></i><p>No hay avisos publicados aún.</p></div>`;
-      return;
+    const lista = _guardarAvisosCacheLocal(res.avisos || [], true);
+    _avisosSincronizadosEnSesion = true;
+    _renderizarAvisos(rol, lista);
+    if (btnEl) {
+      Swal.fire({ icon: "success", title: "Avisos actualizados", timer: 1300, showConfirmButton: false, toast: true, position: "top-end" });
     }
-    cont.innerHTML = lista.map(a => {
-      const color = a.prioridad === "urgente" ? "#e74c3c" : (a.prioridad === "importante" ? "#f39c12" : "#1a5490");
-      const etiq = a.prioridad === "urgente" ? "Urgente" : (a.prioridad === "importante" ? "Importante" : "Aviso");
-      const btnDel = rol === "ADMIN"
-        ? `<button class="btn-lc btn-lc-ghost btn-lc-sm" style="color:#e74c3c; padding:4px 8px;" onclick="eliminarAvisoAdmin('${escapeHtml(a.id)}')" title="Eliminar"><i class="fas fa-trash"></i></button>`
-        : "";
-      return `
-        <div class="mov-item" style="border-left:4px solid ${color}; align-items:flex-start;">
-          <div class="mov-body">
-            <div class="mov-title" style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
-              <span style="background:${color}; color:#fff; font-size:0.68rem; font-weight:800; padding:2px 8px; border-radius:999px; text-transform:uppercase;">${etiq}</span>
-              <span>${escapeHtml(a.titulo)}</span>
-            </div>
-            <div style="font-size:0.88rem; color:#2c3e50; margin:6px 0; white-space:pre-wrap; line-height:1.45;">${escapeHtml(a.mensaje)}</div>
-            <div class="mov-meta"><span><i class="far fa-clock"></i> ${escapeHtml(a.fechaLegible)}</span></div>
-          </div>
-          ${btnDel}
-        </div>`;
-    }).join("");
   } catch (err) {
-    cont.innerHTML = `<div class="empty-state"><p>${escapeHtml(err.message)}</p></div>`;
+    if (cached.length === 0) {
+      cont.innerHTML = `<div class="empty-state"><p>${escapeHtml(err.message)}</p></div>`;
+    } else if (btnEl) {
+      Swal.fire({ icon: "warning", title: "Sin conexión", text: "Mostrando los avisos guardados.", timer: 1800, showConfirmButton: false, toast: true, position: "top-end" });
+    }
+  } finally {
+    if (icon) icon.classList.remove("fa-spin");
+    if (btnEl) btnEl.disabled = false;
   }
 }
 
-async function abrirModalNuevoAviso() {
-  const { value: form } = await Swal.fire({
-    title: "Nuevo Comunicado",
-    html: `
-      <input id="swalAvisoTitulo" class="swal2-input" placeholder="Título (ej: Corte de agua)" maxlength="120" style="width:90%; margin:6px auto;">
-      <select id="swalAvisoPrioridad" class="swal2-input" style="width:90%; margin:6px auto;">
-        <option value="normal">📌 Normal</option>
-        <option value="importante">📢 Importante</option>
-        <option value="urgente">🚨 Urgente</option>
-      </select>
-      <textarea id="swalAvisoMensaje" class="swal2-textarea" placeholder="Escribe el mensaje para todos los vecinos..." maxlength="800" style="width:90%; margin:6px auto;"></textarea>
-      <label style="display:flex; align-items:center; justify-content:center; gap:8px; font-size:0.88rem; margin-top:8px;">
-        <input type="checkbox" id="swalAvisoPush" checked> Enviar notificación push a todos los vecinos
-      </label>
-    `,
-    showCancelButton: true,
-    confirmButtonText: "Publicar",
-    cancelButtonText: "Cancelar",
-    confirmButtonColor: "#1a5490",
-    preConfirm: () => {
-      const titulo = document.getElementById("swalAvisoTitulo").value.trim();
-      const mensaje = document.getElementById("swalAvisoMensaje").value.trim();
-      const prioridad = document.getElementById("swalAvisoPrioridad").value;
-      const enviarPush = document.getElementById("swalAvisoPush").checked;
-      if (!titulo || !mensaje) { Swal.showValidationMessage("Completa el título y el mensaje."); return false; }
-      return { titulo, mensaje, prioridad, enviarPush };
+// Notificado en tiempo real por Android cuando llega una notificación push de aviso
+window.__onAndroidAvisosUpdated = function() {
+  const merged = _leerAvisosCacheLocal();
+  try { localStorage.setItem(AVISOS_STORAGE_KEY, JSON.stringify(merged)); } catch (e) {}
+  if (state.esAdmin) _renderizarAvisos("ADMIN", merged);
+  else if (state.casa) _renderizarAvisos("VECINO", merged);
+};
+
+// Deep-link al tocar una notificación push en Android
+window.__handlePushRouteInApp = function(tipo, avisoId = "") {
+  const t = String(tipo || "").trim().toLowerCase();
+  const pVec = document.getElementById("pantallaVecino");
+  const pAdm = document.getElementById("pantallaAdmin");
+  const vecVisible = pVec && !pVec.classList.contains("d-none-lc");
+  const admVisible = pAdm && !pAdm.classList.contains("d-none-lc");
+  if (!vecVisible && !admVisible) return false;
+
+  if (admVisible) {
+    let tab = "avisos";
+    if (t === "nuevo_pago") tab = "pendientes";
+    else if (t === "egreso" || t === "interes") tab = "egresos";
+    const btn = document.querySelector(`#pantallaAdmin .nav-pill[data-tab="${tab}"]`);
+    if (btn) { btn.click(); btn.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" }); }
+    if (tab === "avisos") _renderizarAvisos("ADMIN", _leerAvisosCacheLocal(), avisoId);
+    return true;
+  }
+
+  let tab = "avisos";
+  if (t === "acceso_qr") tab = "accesosqr";
+  else if (t === "pago_aprobado" || t === "pago_rechazado") tab = "historial";
+  else if (t === "recordatorio") tab = "meses";
+  else if (t === "egreso" || t === "interes") tab = "movimientos";
+
+  const btn = document.querySelector(`#pantallaVecino .nav-pill[data-tab="${tab}"]`);
+  if (btn) { btn.click(); btn.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" }); }
+  if (tab === "avisos") {
+    const lista = _leerAvisosCacheLocal();
+    _renderizarAvisos("VECINO", lista, avisoId);
+    _marcarAvisosComoLeidos(lista);
+  } else if (t === "acceso_qr") {
+    setTimeout(() => {
+      const hq = document.getElementById("historialQRVecino");
+      if (hq) hq.scrollIntoView({ behavior: "smooth", block: "start" });
+    }, 350);
+  } else if (t === "egreso" || t === "interes") {
+    setTimeout(() => {
+      const st = t === "egreso" ? "egresos" : "intereses";
+      const sBtn = document.querySelector(`#vecinoTabMovimientos .subtab[data-subtab="${st}"]`);
+      if (sBtn) sBtn.click();
+    }, 250);
+  }
+  return true;
+};
+
+function _consumirRutaPushPendiente() {
+  if (window.__pendingPushRoute && window.__pendingPushRoute.tipo) {
+    const r = window.__pendingPushRoute;
+    if (window.__handlePushRouteInApp(r.tipo, r.avisoId || "")) {
+      window.__pendingPushRoute = null;
+      try {
+        if (window.AndroidBridge && typeof window.AndroidBridge.clearPendingPushRoute === "function") {
+          window.AndroidBridge.clearPendingPushRoute();
+        }
+      } catch (e) {}
+    }
+  }
+}
+
+function _limpiarImagenAvisoModal() {
+  _avisoImagenBase64 = "";
+  const input = document.getElementById("inputImagenAviso");
+  const preview = document.getElementById("avisoImagenPreview");
+  const bloque = document.getElementById("avisoImagenBloque");
+  if (input) input.value = "";
+  if (preview) preview.innerHTML = "";
+  if (bloque) bloque.classList.remove("has-image");
+}
+
+(function _initImagenAvisoInput() {
+  const input = document.getElementById("inputImagenAviso");
+  if (!input || input.dataset.bound) return;
+  input.dataset.bound = "1";
+  input.addEventListener("change", async (e) => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    if (!file.type || !file.type.startsWith("image/")) {
+      Swal.fire("Archivo inválido", "Selecciona una imagen JPG, PNG o WebP.", "warning");
+      _limpiarImagenAvisoModal();
+      return;
+    }
+    try {
+      const base64 = await comprimirImagen(file, 1200, 0.78);
+      _avisoImagenBase64 = base64;
+      const preview = document.getElementById("avisoImagenPreview");
+      const bloque = document.getElementById("avisoImagenBloque");
+      if (preview) {
+        preview.innerHTML = `
+          <div class="comprobante-preview-item" style="width:140px; height:140px;">
+            <img src="${base64}" alt="Vista previa">
+            <button type="button" class="comprobante-remove" onclick="_limpiarImagenAvisoModal()" title="Quitar imagen"><i class="fas fa-times"></i></button>
+          </div>`;
+      }
+      if (bloque) bloque.classList.add("has-image");
+    } catch (err) {
+      Swal.fire("Error", "No se pudo procesar la imagen seleccionada.", "error");
+      _limpiarImagenAvisoModal();
     }
   });
-  if (!form) return;
+})();
+
+function abrirModalNuevoAviso() {
+  document.getElementById("avisoTituloInput").value = "";
+  document.getElementById("avisoPrioridadInput").value = "normal";
+  document.getElementById("avisoMensajeInput").value = "";
+  _limpiarImagenAvisoModal();
+  const modal = bootstrap.Modal.getOrCreateInstance(document.getElementById("modalNuevoAviso"));
+  modal.show();
+}
+
+async function publicarAvisoDesdeModal() {
+  const titulo = document.getElementById("avisoTituloInput").value.trim();
+  const prioridad = document.getElementById("avisoPrioridadInput").value;
+  const mensaje = document.getElementById("avisoMensajeInput").value.trim();
+  if (!titulo || !mensaje) {
+    Swal.fire("Campos requeridos", "Completa el título y el mensaje del aviso.", "warning");
+    return;
+  }
+  const btn = document.getElementById("btnPublicarAviso");
+  const prevHtml = btn.innerHTML;
+  btn.disabled = true;
+  btn.innerHTML = `<span class="spinner-border spinner-border-sm me-1"></span> Publicando...`;
   try {
-    const res = await apiCall({ action: "adminPublicarAviso", sessionToken: state.adminToken, ...form });
-    Swal.fire("¡Publicado!", form.enviarPush ? `Aviso enviado a ${res.pushEnviados || 0} dispositivo(s).` : "Aviso guardado sin push.", "success");
-    cargarAvisos("ADMIN");
-  } catch (err) { Swal.fire("Error", err.message, "error"); }
+    const payload = {
+      action: "adminPublicarAviso",
+      sessionToken: state.adminToken,
+      titulo,
+      mensaje,
+      prioridad
+    };
+    if (_avisoImagenBase64) payload.imagenBase64 = _avisoImagenBase64;
+    const res = await apiCall(payload, 45000);
+    if (res.dataVersion) _versionLocal = String(res.dataVersion);
+
+    const nuevoAviso = {
+      id: res.id,
+      titulo: res.titulo || titulo,
+      mensaje: res.mensaje || mensaje,
+      prioridad: res.prioridad || prioridad,
+      fechaISO: res.fechaISO || new Date().toISOString(),
+      fechaLegible: res.fechaLegible || "",
+      publicadoPor: res.publicadoPor || "Tesorería",
+      imagenUrl: res.imagenUrl || ""
+    };
+    const actualizada = _guardarAvisosCacheLocal([nuevoAviso], false);
+    _avisosSincronizadosEnSesion = true;
+    _renderizarAvisos("ADMIN", actualizada);
+
+    const modalEl = document.getElementById("modalNuevoAviso");
+    const inst = bootstrap.Modal.getInstance(modalEl);
+    if (inst) inst.hide();
+    _limpiarImagenAvisoModal();
+
+    Swal.fire("¡Publicado!", `Aviso enviado por notificación push a ${res.pushEnviados || 0} dispositivo(s).`, "success");
+  } catch (err) {
+    Swal.fire("Error", err.message, "error");
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = prevHtml;
+  }
 }
 
 async function eliminarAvisoAdmin(id) {
   const r = await Swal.fire({
     title: "¿Eliminar aviso?",
+    text: "Los vecinos dejarán de verlo cuando actualicen sus avisos.",
     icon: "warning",
     showCancelButton: true,
     confirmButtonText: "Sí, eliminar",
@@ -4282,12 +4728,16 @@ async function eliminarAvisoAdmin(id) {
   });
   if (!r.isConfirmed) return;
   try {
-    await apiCall({ action: "adminEliminarAviso", sessionToken: state.adminToken, avisoId: id });
-    cargarAvisos("ADMIN");
+    const res = await apiCall({ action: "adminEliminarAviso", sessionToken: state.adminToken, avisoId: id });
+    if (res && res.dataVersion) _versionLocal = String(res.dataVersion);
+    const filtrada = _leerAvisosCacheLocal().filter(a => a.id !== id);
+    _guardarAvisosCacheLocal(filtrada, true);
+    _renderizarAvisos("ADMIN", filtrada);
+    Swal.fire({ icon: "success", title: "Aviso eliminado", timer: 1400, showConfirmButton: false, toast: true, position: "top-end" });
   } catch (err) { Swal.fire("Error", err.message, "error"); }
 }
 
-console.log("La Concordia - App v25 cargada");
+console.log("La Concordia - App v26 cargada");
 </script>
 
 </body>
