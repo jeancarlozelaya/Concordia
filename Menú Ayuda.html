@@ -4,6 +4,9 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>Centro de Aprendizaje · La Concordia</title>
+<link rel="icon" type="image/png" href="https://jeancarlozelaya.github.io/Concordia/icono.png">
+<link rel="apple-touch-icon" href="https://jeancarlozelaya.github.io/Concordia/icono.png">
+<link rel="preload" as="image" href="https://jeancarlozelaya.github.io/Concordia/icono.png">
 
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
 
@@ -480,22 +483,32 @@ html, body {
       </div>
     </div>
 
+    <div class="recorrido-card vecino" onclick="iniciarRecorrido('avisos')">
+      <div class="recorrido-card-icon"><i class="fas fa-bullhorn"></i></div>
+      <h3>Avisos y comunicados</h3>
+      <p>Lee comunicados con imagen, alertas guardadas y avisos no leídos.</p>
+      <div class="card-footer-row">
+        <span class="pasos-count">4 pasos</span>
+        <span class="empezar-txt">Empezar <i class="fas fa-arrow-right"></i></span>
+      </div>
+    </div>
+
     <div class="recorrido-card vecino" onclick="iniciarRecorrido('aportacion')">
       <div class="recorrido-card-icon"><i class="fas fa-plus-circle"></i></div>
       <h3>Subir aportación</h3>
       <p>Registra tu pago, adjunta el comprobante y envíalo.</p>
       <div class="card-footer-row">
-        <span class="pasos-count">7 pasos</span>
+        <span class="pasos-count">6 pasos</span>
         <span class="empezar-txt">Empezar <i class="fas fa-arrow-right"></i></span>
       </div>
     </div>
 
     <div class="recorrido-card vecino" onclick="iniciarRecorrido('historial')">
       <div class="recorrido-card-icon"><i class="fas fa-history"></i></div>
-      <h3>Historial y meses</h3>
-      <p>Consulta tus aportaciones y el calendario de pagos.</p>
+      <h3>Mi Historial</h3>
+      <p>Tu calendario de pagos y tus aportaciones en un solo lugar.</p>
       <div class="card-footer-row">
-        <span class="pasos-count">4 pasos</span>
+        <span class="pasos-count">5 pasos</span>
         <span class="empezar-txt">Empezar <i class="fas fa-arrow-right"></i></span>
       </div>
     </div>
@@ -542,10 +555,10 @@ html, body {
 
     <div class="recorrido-card vecino" onclick="iniciarRecorrido('perfil')">
       <div class="recorrido-card-icon"><i class="fas fa-user-circle"></i></div>
-      <h3>Mi perfil</h3>
-      <p>Actualiza tus datos personales o cambia contraseña.</p>
+      <h3>Mi perfil y huella</h3>
+      <p>Actualiza tus datos, cambia contraseña o activa bloqueo con huella.</p>
       <div class="card-footer-row">
-        <span class="pasos-count">5 pasos</span>
+        <span class="pasos-count">6 pasos</span>
         <span class="empezar-txt">Empezar <i class="fas fa-arrow-right"></i></span>
       </div>
     </div>
@@ -559,7 +572,7 @@ html, body {
     <div class="recorrido-card qr" onclick="iniciarRecorrido('qr-residente')">
       <div class="recorrido-card-icon"><i class="fas fa-id-card"></i></div>
       <h3>Mi QR de residente</h3>
-      <p>Genera, descarga y comparte tu QR permanente.</p>
+      <p>Conoce, descarga y comparte tu pase dorado permanente.</p>
       <div class="card-footer-row">
         <span class="pasos-count">5 pasos</span>
         <span class="empezar-txt">Empezar <i class="fas fa-arrow-right"></i></span>
@@ -569,9 +582,9 @@ html, body {
     <div class="recorrido-card qr" onclick="iniciarRecorrido('qr-visitante')">
       <div class="recorrido-card-icon"><i class="fas fa-user-friends"></i></div>
       <h3>QR de visitante</h3>
-      <p>Crea códigos temporales con duración y usos.</p>
+      <p>Crea invitaciones temporales y recibe alerta al ingresar.</p>
       <div class="card-footer-row">
-        <span class="pasos-count">6 pasos</span>
+        <span class="pasos-count">7 pasos</span>
         <span class="empezar-txt">Empezar <i class="fas fa-arrow-right"></i></span>
       </div>
     </div>
@@ -647,6 +660,16 @@ html, body {
   <!-- TESORERO -->
   <div class="seccion-titulo-home"><i class="fas fa-user-shield" style="color:var(--warning);"></i> Para Tesorero</div>
   <div class="home-grid">
+
+    <div class="recorrido-card tesorero" onclick="iniciarRecorrido('avisos-admin')">
+      <div class="recorrido-card-icon"><i class="fas fa-bullhorn"></i></div>
+      <h3>Publicar avisos</h3>
+      <p>Envía comunicados con imagen y push a todos los vecinos.</p>
+      <div class="card-footer-row">
+        <span class="pasos-count">4 pasos</span>
+        <span class="empezar-txt">Empezar <i class="fas fa-arrow-right"></i></span>
+      </div>
+    </div>
 
     <div class="recorrido-card tesorero" onclick="iniciarRecorrido('crear-casa')">
       <div class="recorrido-card-icon"><i class="fas fa-home"></i></div>
@@ -739,7 +762,7 @@ html, body {
       <h3>Preguntas frecuentes</h3>
       <p>Respuestas rápidas a las dudas más comunes.</p>
       <div class="card-footer-row">
-        <span class="pasos-count">14 preguntas</span>
+        <span class="pasos-count">16 preguntas</span>
         <span class="empezar-txt">Ver <i class="fas fa-arrow-right"></i></span>
       </div>
     </div>
@@ -756,10 +779,20 @@ html, body {
     </div>
     -->
 
+    <div class="recorrido-card extra" onclick="iniciarRecorrido('notificaciones-push')">
+      <div class="recorrido-card-icon"><i class="fas fa-bell"></i></div>
+      <h3>Notificaciones push</h3>
+      <p>Alertas, acceso directo y cómo activarlas si las bloqueaste.</p>
+      <div class="card-footer-row">
+        <span class="pasos-count">4 pasos</span>
+        <span class="empezar-txt">Empezar <i class="fas fa-arrow-right"></i></span>
+      </div>
+    </div>
+
     <div class="recorrido-card extra" onclick="irPantalla('acerca')">
       <div class="recorrido-card-icon"><i class="fas fa-code"></i></div>
       <h3>Acerca de</h3>
-      <p>Información del desarrollador de la aplicación.</p>
+      <p>Versión actual, política de privacidad y créditos.</p>
       <div class="card-footer-row">
         <span class="pasos-count">Créditos</span>
         <span class="empezar-txt">Ver <i class="fas fa-arrow-right"></i></span>
@@ -810,7 +843,7 @@ html, body {
     </div>
     <div class="faq-card">
       <div class="faq-q"><i class="fas fa-question"></i> ¿Cuánto debo pagar cada mes?</div>
-      <div class="faq-a">La aportación mensual es de <strong>L. 300</strong>, salvo que el tesorero indique otro monto.</div>
+      <div class="faq-a">La aportación mensual configurada es de <strong>L. 300</strong> (se actualiza automáticamente en la app si el tesorero ajusta el monto en la configuración).</div>
     </div>
     <div class="faq-card">
       <div class="faq-q"><i class="fas fa-question"></i> ¿Puedo pagar varios meses de una vez?</div>
@@ -818,15 +851,23 @@ html, body {
     </div>
     <div class="faq-card">
       <div class="faq-q"><i class="fas fa-question"></i> ¿Qué pasa si subo el comprobante equivocado?</div>
-      <div class="faq-a">El tesorero revisará la aportación antes de aprobarla. Si hay error, la rechazará con un motivo y podrás subirla de nuevo.</div>
+      <div class="faq-a">El tesorero revisará la aportación antes de aprobarla. Si hay error, la rechazará con un motivo y recibirás una notificación. Puedes tocar la aportación en <strong>Mi Historial → Mis Aportaciones</strong> para leer el motivo completo y volver a subir tu pago.</div>
     </div>
     <div class="faq-card">
       <div class="faq-q"><i class="fas fa-question"></i> ¿Cuánto tarda en aprobarse mi aportación?</div>
-      <div class="faq-a">Normalmente en 24-72 horas. Verás el estado "Pendiente" mientras espera.</div>
+      <div class="faq-a">Normalmente en 24-72 horas. Verás el estado "Pendiente" mientras espera y recibirás una notificación push en cuanto sea aprobada o rechazada.</div>
     </div>
+
+    <!--
+    <div class="faq-card">
+      <div class="faq-q"><i class="fas fa-question"></i> ¿Dónde quedó la pestaña "Meses"?</div>
+      <div class="faq-a">Ahora se unió dentro de <strong>Mi Historial</strong>. Al entrar verás dos sub-pestañas: <strong>Calendario de Pagos</strong> (los 12 meses del año) y <strong>Mis Aportaciones</strong> (tu historial personal).</div>
+    </div>
+    -->
+
     <div class="faq-card">
       <div class="faq-q"><i class="fas fa-question"></i> Olvidé mi contraseña, ¿qué hago?</div>
-      <div class="faq-a">En el login toca "Olvidé mi contraseña", ingresa tu correo y número de casa. Recibirás una contraseña temporal por correo.</div>
+      <div class="faq-a">En el login toca "Olvidé mi contraseña", ingresa tu correo y número de casa. Recibirás una contraseña temporal por correo (revisa también Spam o Correo no deseado).</div>
     </div>
     <div class="faq-card">
       <div class="faq-q"><i class="fas fa-question"></i> ¿Puedo cambiar mi número de casa?</div>
@@ -842,7 +883,7 @@ html, body {
     
     <div class="faq-card">
       <div class="faq-q"><i class="fas fa-question"></i> ¿Cómo puedo ver el comprobante de mis aportaciones?</div>
-      <div class="faq-a">En "Mi Historial", cada aportación tiene un botón con ícono de recibo para ver la foto del comprobante.</div>
+      <div class="faq-a">En <strong>Mi Historial → Mis Aportaciones</strong>, cada pago tiene un botón con ícono de recibo para abrir la foto con zoom (también puedes tocar la tarjeta para ver el detalle completo).</div>
     </div>
     <div class="faq-card">
       <div class="faq-q"><i class="fas fa-question"></i> ¿Qué significa el color amarillo en la matriz?</div>
@@ -857,12 +898,20 @@ html, body {
       <div class="faq-a">Puedes editar el QR y darle una nueva duración. Al guardar, se reactiva y vuelve a ser válido.</div>
     </div>
     <div class="faq-card">
+      <div class="faq-q"><i class="fas fa-question"></i> ¿Cómo activo el bloqueo con huella o PIN?</div>
+      <div class="faq-a">En la app de Android, toca el <strong>ícono de huella</strong> en la barra superior (disponible tanto para vecinos como para el tesorero). Cuando esté en verde, la app pedirá tu huella o PIN al volver a abrirla.</div>
+    </div>
+    <div class="faq-card">
       <div class="faq-q"><i class="fas fa-question"></i> ¿Qué pasa si pierdo mi celular?</div>
-      <div class="faq-a">Contacta al tesorero por WhatsApp para que resetee tu contraseña. Nadie podrá entrar a tu cuenta sin la nueva contraseña.</div>
+      <div class="faq-a">Contacta al tesorero por WhatsApp para que resetee tu contraseña. Además, te recomendamos activar el bloqueo con huella/PIN para mayor seguridad.</div>
     </div>
     <div class="faq-card">
       <div class="faq-q"><i class="fas fa-question"></i> ¿La app funciona sin internet?</div>
-      <div class="faq-a">No. Necesitas conexión a internet para enviar aportaciones, ver movimientos o generar QRs. Los datos se cachean para consultas rápidas.</div>
+      <div class="faq-a">Necesitas internet para enviar aportaciones, ver movimientos o generar QRs. Sin embargo, los <strong>Avisos</strong> recibidos por notificación se guardan automáticamente en tu celular para abrirse al instante incluso con señal débil.</div>
+    </div>
+    <div class="faq-card">
+      <div class="faq-q"><i class="fas fa-question"></i> ¿Cómo sé si hay una actualización de la app?</div>
+      <div class="faq-a">Cuando salga una nueva versión en Google Play, la app te mostrará un aviso discreto para descargarla e instalarla sin perder tu sesión ni tus datos.</div>
     </div>
   </div>
 </div>
@@ -899,14 +948,19 @@ html, body {
       </button>
     </div>
     <div class="contacto-bloque">
-      <i class="fas fa-laptop-code ico-big"></i>
+      <img src="https://jeancarlozelaya.github.io/Concordia/icono.png" alt="La Concordia" style="width:76px; height:76px; border-radius:20px; object-fit:cover; box-shadow:0 6px 20px rgba(0,0,0,0.22); margin-bottom:14px; background:#fff; padding:4px; position:relative; z-index:1;">
       <h2 style="font-size: 1.5rem; margin-bottom: 6px;">Jeancarlo Zelaya</h2>
       <p style="margin-bottom: 10px; font-size: 1rem; font-weight: 600;">Ingeniero Industrial</p>
       <p style="margin-bottom: 16px;">
         <a href="mailto:Jz.92@live.com" style="color: #ffffff; text-decoration: underline; font-weight: 600;">Jz.92@live.com</a>
       </p>
       <div style="display: inline-block; background: rgba(255,255,255,0.18); border: 1px solid rgba(255,255,255,0.3); padding: 8px 20px; border-radius: 24px; font-size: 0.9rem; font-weight: 700; position: relative; z-index: 1;">
-        Desarrollador de la APP
+        Desarrollador de la APP · Versión 2.2
+      </div>
+      <div style="margin-top: 18px; position: relative; z-index: 1;">
+        <a href="https://jeancarlozelaya.github.io/Concordia/Privacidad.html" rel="noopener" style="display:inline-flex; align-items:center; gap:8px; background:#ffffff; color:#0f3a66; padding:10px 18px; border-radius:12px; font-size:0.86rem; font-weight:700; text-decoration:none; box-shadow:0 4px 12px rgba(0,0,0,0.15);">
+          <i class="fas fa-user-shield"></i> Política de Privacidad
+        </a>
       </div>
     </div>
   </div>
@@ -962,7 +1016,7 @@ const RECORRIDOS = {
         mockup: `
           <div class="mockup-caja">
             <div style="text-align:center; margin-bottom:10px;">
-              <div style="width:56px; height:56px; background:var(--primary-light); border-radius:50%; margin:0 auto 8px; display:flex; align-items:center; justify-content:center; font-size:1.4rem; color:var(--primary);"><i class="fas fa-handshake"></i></div>
+              <img src="https://jeancarlozelaya.github.io/Concordia/icono.png" alt="La Concordia" style="width:56px; height:56px; border-radius:14px; object-fit:cover; margin:0 auto 8px; display:block; box-shadow:0 3px 10px rgba(26,84,144,0.18);">
               <div style="font-weight:800; color:var(--primary); font-size:0.9rem;">La Concordia</div>
               <div style="font-size:0.68rem; color:var(--text-muted);">Tesorería Vecinal</div>
             </div>
@@ -1042,16 +1096,17 @@ const RECORRIDOS = {
       },
       {
         titulo: '¡Listo! Ya puedes usar la app',
-        explicacion: 'Después de cambiar tu contraseña, entras directo al panel principal. Desde ahí ya puedes ver tus meses, subir aportaciones, revisar movimientos y generar tus QRs de acceso.',
+        explicacion: 'Después de cambiar tu contraseña, entras directo al panel principal (en la pestaña <strong>Avisos</strong>). Desde ahí puedes ver comunicados, consultar tu historial y calendario de pagos, subir aportaciones, revisar movimientos y generar tus QRs de acceso.',
         mockup: `
           <div class="mockup-caja" style="text-align:center;">
             <div style="font-size:2.4rem; margin-bottom:8px;">🎉</div>
             <div class="mockup-titulo" style="justify-content:center; color:var(--accent-dark);"><i class="fas fa-check-circle"></i> ¡Bienvenido a La Concordia!</div>
             <div style="font-size:0.8rem; color:var(--text-soft); line-height:1.5; margin-bottom:10px;">
-              Ya eres parte de la app. Ahora puedes ver tus meses, aportar, revisar movimientos y generar QRs.
+              Ya eres parte de la app. Ahora puedes leer avisos, revisar tu historial, aportar y generar QRs.
             </div>
             <div style="display:flex; gap:4px; flex-wrap:wrap; justify-content:center;">
-              <span style="background:var(--primary-light); color:var(--primary); padding:4px 10px; border-radius:12px; font-size:0.7rem; font-weight:700;">📅 Meses</span>
+              <span style="background:var(--primary-light); color:var(--primary); padding:4px 10px; border-radius:12px; font-size:0.7rem; font-weight:700;">📢 Avisos</span>
+              <span style="background:var(--primary-light); color:var(--primary); padding:4px 10px; border-radius:12px; font-size:0.7rem; font-weight:700;">📅 Mi Historial</span>
               <span style="background:var(--primary-light); color:var(--primary); padding:4px 10px; border-radius:12px; font-size:0.7rem; font-weight:700;">➕ Aportar</span>
               <span style="background:var(--primary-light); color:var(--primary); padding:4px 10px; border-radius:12px; font-size:0.7rem; font-weight:700;">📱 QR</span>
             </div>
@@ -1070,7 +1125,7 @@ const RECORRIDOS = {
         mockup: `
           <div class="mockup-caja">
             <div style="text-align:center; margin-bottom:10px;">
-              <div style="width:56px; height:56px; background:var(--primary-light); border-radius:50%; margin:0 auto 8px; display:flex; align-items:center; justify-content:center; font-size:1.4rem; color:var(--primary);"><i class="fas fa-handshake"></i></div>
+              <img src="https://jeancarlozelaya.github.io/Concordia/icono.png" alt="La Concordia" style="width:56px; height:56px; border-radius:14px; object-fit:cover; margin:0 auto 8px; display:block; box-shadow:0 3px 10px rgba(26,84,144,0.18);">
               <div style="font-weight:800; color:var(--primary); font-size:0.9rem;">La Concordia</div>
             </div>
             <div style="display:flex; gap:6px; background:var(--border-soft); padding:4px; border-radius:8px;">
@@ -1109,9 +1164,13 @@ const RECORRIDOS = {
       },
       {
         titulo: 'Toca "Iniciar Sesión"',
-        explicacion: 'Toca el botón azul <strong>"Iniciar Sesión"</strong>. La app verificará tus datos con el servidor. Si todo está bien, entras al panel principal.',
+        explicacion: 'Puedes dejar marcada <strong>"Mantener sesión abierta"</strong> para no escribir tu contraseña cada vez. Toca el botón azul <strong>"Iniciar Sesión"</strong> para entrar al panel principal.',
         mockup: `
           <div class="mockup-caja">
+            <div style="display:flex; align-items:center; gap:8px; background:var(--border-soft); padding:8px 10px; border-radius:8px; margin-bottom:10px; font-size:0.72rem;">
+              <span style="width:18px; height:18px; border-radius:4px; background:var(--primary); color:#fff; display:inline-flex; align-items:center; justify-content:center; font-size:0.65rem;"><i class="fas fa-check"></i></span>
+              <span style="font-weight:700; color:var(--text);">Mantener sesión abierta</span>
+            </div>
             <div style="background:var(--primary); color:#fff; text-align:center; padding:10px; border-radius:8px; font-weight:800; font-size:0.82rem;" class="boton-pulso">
               <i class="fas fa-sign-in-alt me-1"></i> Iniciar Sesión
             </div>
@@ -1174,13 +1233,75 @@ const RECORRIDOS = {
       },
       {
         titulo: 'Revisa tu correo',
-        explicacion: 'Recibirás un correo con una <strong>contraseña temporal nueva</strong>. Úsala para iniciar sesión y luego cámbiala por una tuya.',
+        explicacion: 'Recibirás un correo con una <strong>contraseña temporal nueva</strong>. Si no lo ves en tu bandeja principal, revisa la carpeta de <strong>Spam / Correo no deseado</strong>. Úsala para entrar y luego cámbiala por una tuya.',
         mockup: `
           <div class="mockup-caja" style="text-align:center;">
             <div style="font-size:2.2rem; margin-bottom:6px;">📧</div>
             <div class="mockup-titulo" style="justify-content:center; color:var(--accent-dark);"><i class="fas fa-check-circle"></i> Solicitud procesada</div>
             <div style="font-size:0.75rem; color:var(--text-soft); line-height:1.5;">
-              Revisa tu correo. Si el correo y la casa coinciden, recibirás una contraseña temporal.
+              Revisa tu correo (y la carpeta Spam). Si el correo y la casa coinciden, recibirás una contraseña temporal.
+            </div>
+          </div>
+        `
+      }
+    ]
+  },
+
+  'avisos': {
+    titulo: 'Avisos y comunicados',
+    pasos: [
+      {
+        titulo: 'Es tu primera pestaña',
+        explicacion: 'Al abrir la app llegarás directo a <strong>"Avisos"</strong>, donde aparecen los comunicados oficiales de la colonia (cortes de agua, asambleas, mantenimiento del portón, etc.). Si tienes avisos nuevos verás un <strong>contador rojo</strong>.',
+        mockup: `
+          <div class="mockup-caja">
+            <div style="display:flex; gap:4px; flex-wrap:wrap; justify-content:center;">
+              <span class="elem-visual destacado" style="padding:6px 12px; border-radius:12px; font-size:0.7rem; font-weight:800; margin:0;">
+                <i class="fas fa-bullhorn me-1"></i> Avisos <span style="background:#e74c3c; color:#fff; padding:1px 6px; border-radius:8px; font-size:0.58rem; margin-left:4px;">2</span>
+              </span>
+              <span style="background:var(--border-soft); color:var(--text-muted); padding:6px 10px; border-radius:12px; font-size:0.7rem; font-weight:700;">Mi Historial</span>
+            </div>
+          </div>
+        `
+      },
+      {
+        titulo: 'Guardado automático desde push',
+        explicacion: 'Cuando llega una <strong>notificación push</strong> de un comunicado, la app lo guarda automáticamente en tu celular. Así la pestaña <strong>abre al instante</strong> sin ponerse a cargar cada vez que entras.',
+        mockup: `
+          <div class="mockup-caja">
+            <div style="background:#f4f8fc; border-left:4px solid var(--primary); padding:10px 12px; border-radius:8px; font-size:0.74rem; margin-bottom:8px;">
+              <strong>📢 Mantenimiento del portón</strong><br>
+              <span style="color:var(--text-soft);">Mañana sábado de 9:00 a.m. a 11:00 a.m.</span>
+            </div>
+            <div style="text-align:center; font-size:0.68rem; color:var(--accent-dark); font-weight:700;">
+              <i class="fas fa-bolt me-1"></i> Guardado localmente para carga instantánea
+            </div>
+          </div>
+        `
+      },
+      {
+        titulo: 'Abre imágenes con zoom',
+        explicacion: 'Algunos avisos incluyen una <strong>fotografía o afiche</strong>. Toca la imagen para abrirla en pantalla completa (<strong>"Imagen del Aviso"</strong>) y hacer zoom con los dedos.',
+        mockup: `
+          <div class="mockup-caja">
+            <div style="font-weight:800; color:var(--primary); font-size:0.76rem; margin-bottom:6px;"><i class="fas fa-image me-1"></i> Imagen del Aviso</div>
+            <div style="background:linear-gradient(135deg,#e8f0f8,#d4e3f2); border:2px dashed var(--info); border-radius:8px; padding:18px; text-align:center; color:var(--primary);">
+              <i class="fas fa-search-plus" style="font-size:1.5rem; margin-bottom:4px; display:block;"></i>
+              <span style="font-size:0.7rem; font-weight:700;">Toca la imagen para ampliar</span>
+            </div>
+          </div>
+        `
+      },
+      {
+        titulo: 'Actualiza cuando quieras',
+        explicacion: 'Usa el botón <strong>"Actualizar"</strong> dentro de la tarjeta de avisos para sincronizar con el servidor. Si el tesorero eliminó algún aviso antiguo, desaparecerá al actualizar.',
+        mockup: `
+          <div class="mockup-caja">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+              <div style="font-weight:800; color:var(--primary); font-size:0.82rem;"><i class="fas fa-bullhorn me-1"></i> Avisos de la Colonia</div>
+              <div class="elem-visual destacado" style="padding:5px 10px; border-radius:8px; font-size:0.68rem; font-weight:800; margin:0;">
+                <i class="fas fa-sync-alt me-1"></i> Actualizar
+              </div>
             </div>
           </div>
         `
@@ -1205,7 +1326,7 @@ const RECORRIDOS = {
       },
       {
         titulo: 'Selecciona mes y año',
-        explicacion: 'Elige el <strong>mes y año</strong> que estás pagando. Si vas a pagar varios meses, este será el mes de inicio.',
+        explicacion: 'Elige el <strong>mes y año</strong> que estás pagando (a partir de <strong>2026</strong>). Si vas a pagar varios meses, este será el mes de inicio.',
         mockup: `
           <div class="mockup-caja">
             <div class="mockup-titulo"><i class="fas fa-calendar-alt"></i> Mes y año (inicio)</div>
@@ -1261,13 +1382,13 @@ const RECORRIDOS = {
       },
       {
         titulo: '¡Aportación enviada!',
-        explicacion: 'Tu aportación quedó <strong>pendiente de aprobación</strong>. El tesorero la revisará y aprobará en 24-72 horas. Verás el estado cambiar automáticamente.',
+        explicacion: 'Tu aportación quedó <strong>pendiente de aprobación</strong>. El tesorero la revisará en 24-72 horas y recibirás una <strong>notificación push</strong> cuando sea aprobada o rechazada.',
         mockup: `
           <div class="mockup-caja" style="text-align:center;">
             <div style="font-size:2.4rem; margin-bottom:8px;">🎉</div>
             <div class="mockup-titulo" style="justify-content:center; color:var(--accent-dark);"><i class="fas fa-check-circle"></i> ¡Enviada!</div>
             <div style="font-size:0.78rem; color:var(--text-soft); line-height:1.5;">
-              Tu aportación está <strong>pendiente de aprobación</strong>.
+              Tu aportación está <strong>pendiente de aprobación</strong>. Te avisaremos por notificación.
             </div>
           </div>
         `
@@ -1276,44 +1397,82 @@ const RECORRIDOS = {
   },
 
   'historial': {
-    titulo: 'Mi historial y meses',
+    titulo: 'Mi Historial',
     pasos: [
       {
         titulo: 'Ve a "Mi Historial"',
-        explicacion: 'En el menú superior, toca la pestaña <strong>"Mi Historial"</strong> para ver todas tus aportaciones personales.',
+        explicacion: 'En el menú superior, toca la pestaña <strong>"Mi Historial"</strong>. Ahora reúne tu calendario de pagos y tus aportaciones personales en <strong>dos sub-pestañas</strong>.',
         mockup: `
           <div class="mockup-caja">
-            <div style="display:flex; gap:4px; flex-wrap:wrap; justify-content:center;">
-              <span style="background:var(--border-soft); color:var(--text-muted); padding:6px 10px; border-radius:12px; font-size:0.7rem; font-weight:700;">Meses</span>
+            <div style="display:flex; gap:4px; flex-wrap:wrap; justify-content:center; margin-bottom:10px;">
+              <span style="background:var(--border-soft); color:var(--text-muted); padding:6px 10px; border-radius:12px; font-size:0.7rem; font-weight:700;">Avisos</span>
               <span class="elem-visual destacado" style="padding:6px 12px; border-radius:12px; font-size:0.7rem; font-weight:800; margin:0;">
                 <i class="fas fa-history me-1"></i> Mi Historial
               </span>
+            </div>
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:4px; background:var(--border-soft); padding:4px; border-radius:8px; font-size:0.65rem;">
+              <div style="background:var(--primary); color:#fff; padding:6px; border-radius:6px; text-align:center; font-weight:700;">Calendario de Pagos</div>
+              <div style="background:#fff; color:var(--text-soft); padding:6px; border-radius:6px; text-align:center; font-weight:600;">Mis Aportaciones</div>
             </div>
           </div>
         `
       },
       {
-        titulo: 'Consulta tus aportaciones',
-        explicacion: 'Verás una lista con cada aportación: el <strong>mes</strong>, la <strong>fecha</strong>, el <strong>monto</strong> y el <strong>estado</strong> (Pendiente, Aprobado o Rechazado).',
+        titulo: 'Sub-pestaña "Calendario de Pagos"',
+        explicacion: 'Al entrar se muestra primero tu <strong>Calendario de Pagos</strong> anual (desde 2026). Verde = pagado, amarillo = pendiente de aprobar, rojo = deuda y gris = mes futuro. Usa las flechas <strong>◀ ▶</strong> para cambiar de año.',
         mockup: `
           <div class="mockup-caja">
-            <div class="mockup-titulo"><i class="fas fa-history"></i> Mi Historial</div>
+            <div class="mockup-titulo"><i class="fas fa-calendar-check"></i> Calendario de Pagos · 2026</div>
+            <div style="display:grid; grid-template-columns:repeat(4,1fr); gap:4px; font-size:0.68rem;">
+              <div style="background:rgba(46,204,113,0.15); color:var(--accent-dark); padding:6px; border-radius:6px; text-align:center; font-weight:700;">Ene ✓</div>
+              <div style="background:rgba(46,204,113,0.15); color:var(--accent-dark); padding:6px; border-radius:6px; text-align:center; font-weight:700;">Feb ✓</div>
+              <div style="background:rgba(243,156,18,0.15); color:var(--warning); padding:6px; border-radius:6px; text-align:center; font-weight:700;">Mar 🕐</div>
+              <div style="background:rgba(231,76,60,0.15); color:var(--danger); padding:6px; border-radius:6px; text-align:center; font-weight:700;">Abr ✗</div>
+              <div style="background:#f0f4f8; color:#94a3b8; padding:6px; border-radius:6px; text-align:center; font-weight:700;">May –</div>
+              <div style="background:#f0f4f8; color:#94a3b8; padding:6px; border-radius:6px; text-align:center; font-weight:700;">Jun –</div>
+              <div style="background:#f0f4f8; color:#94a3b8; padding:6px; border-radius:6px; text-align:center; font-weight:700;">Jul –</div>
+              <div style="background:#f0f4f8; color:#94a3b8; padding:6px; border-radius:6px; text-align:center; font-weight:700;">Ago –</div>
+            </div>
+          </div>
+        `
+      },
+      {
+        titulo: 'Sub-pestaña "Mis Aportaciones"',
+        explicacion: 'Toca <strong>"Mis Aportaciones"</strong> para ver la lista de tus pagos personales: <strong>mes</strong>, <strong>fecha</strong>, <strong>monto</strong> y <strong>estado</strong> (Pendiente, Aprobado o Rechazado).',
+        mockup: `
+          <div class="mockup-caja">
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:4px; background:var(--border-soft); padding:4px; border-radius:8px; font-size:0.65rem; margin-bottom:10px;">
+              <div style="background:#fff; color:var(--text-soft); padding:6px; border-radius:6px; text-align:center; font-weight:600;">Calendario de Pagos</div>
+              <div style="background:var(--primary); color:#fff; padding:6px; border-radius:6px; text-align:center; font-weight:700;">Mis Aportaciones</div>
+            </div>
             <div style="display:flex; align-items:center; gap:8px; padding:8px; border:1px solid var(--border); border-radius:8px; margin-bottom:6px;">
               <div style="width:28px; height:28px; border-radius:50%; background:rgba(46,204,113,0.15); color:var(--accent); display:flex; align-items:center; justify-content:center; font-size:0.8rem;"><i class="fas fa-arrow-down"></i></div>
-              <div style="flex:1;"><div style="font-weight:700; font-size:0.78rem;">Aportación · Marzo 2026</div><div style="font-size:0.65rem; color:var(--text-muted);">15/03/2026</div></div>
+              <div style="flex:1;"><div style="font-weight:700; font-size:0.78rem;">Aportación · Marzo 2026</div><div style="font-size:0.65rem; color:var(--text-muted);">15/03/2026 · Aprobado</div></div>
               <div style="font-weight:800; color:var(--accent); font-size:0.8rem;">+ L. 300</div>
             </div>
             <div style="display:flex; align-items:center; gap:8px; padding:8px; border:1px solid var(--border); border-radius:8px;">
               <div style="width:28px; height:28px; border-radius:50%; background:rgba(243,156,18,0.15); color:var(--warning); display:flex; align-items:center; justify-content:center; font-size:0.8rem;"><i class="fas fa-clock"></i></div>
-              <div style="flex:1;"><div style="font-weight:700; font-size:0.78rem;">Aportación · Abril 2026</div><div style="font-size:0.65rem; color:var(--text-muted);">10/04/2026</div></div>
+              <div style="flex:1;"><div style="font-weight:700; font-size:0.78rem;">Aportación · Abril 2026</div><div style="font-size:0.65rem; color:var(--text-muted);">10/04/2026 · Pendiente</div></div>
               <div style="font-weight:800; color:var(--warning); font-size:0.8rem;">L. 300</div>
             </div>
           </div>
         `
       },
       {
-        titulo: 'Ve el comprobante',
-        explicacion: 'Cada aportación tiene un botón con ícono de <strong>recibo</strong>. Tócalo para ver la foto del comprobante con zoom.',
+        titulo: 'Lee el motivo completo',
+        explicacion: 'Si un pago tiene una observación larga o fue <strong>rechazado</strong>, toca directamente la tarjeta para abrir la ventana de detalle y leer el <strong>texto completo</strong> sin recortes.',
+        mockup: `
+          <div class="mockup-caja">
+            <div style="background:rgba(231,76,60,0.08); border-left:4px solid var(--danger); padding:10px; border-radius:8px; font-size:0.72rem; line-height:1.5;">
+              <div style="font-weight:800; color:#a93226; margin-bottom:4px;"><i class="fas fa-times-circle me-1"></i> Motivo de rechazo</div>
+              <div style="color:var(--text-soft);">La imagen del comprobante salió borrosa y no se logra leer el número de referencia. Por favor súbela nuevamente.</div>
+            </div>
+          </div>
+        `
+      },
+      {
+        titulo: 'Ve el comprobante con zoom',
+        explicacion: 'Cada aportación tiene un botón con ícono de <strong>recibo</strong> (y también el botón <em>"Ver recibo"</em> dentro del detalle). Tócalo para abrir la foto del comprobante y ampliarla.',
         mockup: `
           <div class="mockup-caja">
             <div style="display:flex; align-items:center; gap:8px; padding:10px; border:1px solid var(--border); border-radius:8px;">
@@ -1321,25 +1480,6 @@ const RECORRIDOS = {
               <div class="elem-visual" style="padding:6px 10px; margin:0; border:2px solid var(--border); font-size:0.72rem; font-weight:700;">
                 <i class="fas fa-receipt me-1"></i> Ver
               </div>
-            </div>
-          </div>
-        `
-      },
-      {
-        titulo: 'Calendario de meses',
-        explicacion: 'En la pestaña <strong>"Meses"</strong> ves el calendario anual con los 12 meses. Los verdes son pagados, los amarillos pendientes de aprobar, los grises son futuros y los rojos son deudas.',
-        mockup: `
-          <div class="mockup-caja">
-            <div class="mockup-titulo"><i class="fas fa-calendar-check"></i> Calendario 2026</div>
-            <div style="display:grid; grid-template-columns:repeat(4,1fr); gap:4px; font-size:0.68rem;">
-              <div style="background:rgba(46,204,113,0.15); color:var(--accent-dark); padding:6px; border-radius:6px; text-align:center; font-weight:700;">Ene ✓</div>
-              <div style="background:rgba(46,204,113,0.15); color:var(--accent-dark); padding:6px; border-radius:6px; text-align:center; font-weight:700;">Feb ✓</div>
-              <div style="background:rgba(243,156,18,0.15); color:var(--warning); padding:6px; border-radius:6px; text-align:center; font-weight:700;">Mar 🕐</div>
-              <div style="background:rgba(46,204,113,0.15); color:var(--accent-dark); padding:6px; border-radius:6px; text-align:center; font-weight:700;">Abr ✓</div>
-              <div style="background:#f0f4f8; color:#cbd5e0; padding:6px; border-radius:6px; text-align:center; font-weight:700;">May –</div>
-              <div style="background:#f0f4f8; color:#cbd5e0; padding:6px; border-radius:6px; text-align:center; font-weight:700;">Jun –</div>
-              <div style="background:#f0f4f8; color:#cbd5e0; padding:6px; border-radius:6px; text-align:center; font-weight:700;">Jul –</div>
-              <div style="background:#f0f4f8; color:#cbd5e0; padding:6px; border-radius:6px; text-align:center; font-weight:700;">Ago –</div>
             </div>
           </div>
         `
@@ -1356,7 +1496,7 @@ const RECORRIDOS = {
         mockup: `
           <div class="mockup-caja">
             <div style="display:flex; gap:4px; flex-wrap:wrap; justify-content:center;">
-              <span style="background:var(--border-soft); color:var(--text-muted); padding:6px 10px; border-radius:12px; font-size:0.7rem; font-weight:700;">Meses</span>
+              <span style="background:var(--border-soft); color:var(--text-muted); padding:6px 10px; border-radius:12px; font-size:0.7rem; font-weight:700;">Mi Historial</span>
               <span class="elem-visual destacado" style="padding:6px 12px; border-radius:12px; font-size:0.7rem; font-weight:800; margin:0;">
                 <i class="fas fa-exchange-alt me-1"></i> Movimientos
               </span>
@@ -1366,12 +1506,12 @@ const RECORRIDOS = {
       },
       {
         titulo: 'Filtra por tipo',
-        explicacion: 'Arriba hay sub-pestañas: <strong>Todas</strong>, <strong>Aportaciones</strong>, <strong>Egresos</strong> e <strong>Intereses</strong>. Toca la que quieras ver.',
+        explicacion: 'Arriba hay sub-pestañas: <strong>Todas</strong>, <strong>Aportes</strong>, <strong>Egresos</strong> e <strong>Intereses</strong>. Toca la que quieras ver.',
         mockup: `
           <div class="mockup-caja">
             <div style="display:grid; grid-template-columns:repeat(4,1fr); gap:4px; background:var(--border-soft); padding:4px; border-radius:8px; font-size:0.68rem;">
               <div style="background:var(--primary); color:#fff; padding:6px; border-radius:6px; text-align:center; font-weight:700;">Todas</div>
-              <div style="background:#fff; color:var(--text-soft); padding:6px; border-radius:6px; text-align:center; font-weight:600;">Aport.</div>
+              <div style="background:#fff; color:var(--text-soft); padding:6px; border-radius:6px; text-align:center; font-weight:600;">Aportes</div>
               <div style="background:#fff; color:var(--text-soft); padding:6px; border-radius:6px; text-align:center; font-weight:600;">Egresos</div>
               <div style="background:#fff; color:var(--text-soft); padding:6px; border-radius:6px; text-align:center; font-weight:600;">Intereses</div>
             </div>
@@ -1421,7 +1561,7 @@ const RECORRIDOS = {
         mockup: `
           <div class="mockup-caja">
             <div style="display:flex; gap:4px; flex-wrap:wrap; justify-content:center;">
-              <span style="background:var(--border-soft); color:var(--text-muted); padding:6px 10px; border-radius:12px; font-size:0.7rem; font-weight:700;">Meses</span>
+              <span style="background:var(--border-soft); color:var(--text-muted); padding:6px 10px; border-radius:12px; font-size:0.7rem; font-weight:700;">Movimientos</span>
               <span class="elem-visual destacado" style="padding:6px 12px; border-radius:12px; font-size:0.7rem; font-weight:800; margin:0;">
                 <i class="fas fa-table me-1"></i> Matriz de Pago
               </span>
@@ -1533,7 +1673,7 @@ const RECORRIDOS = {
         mockup: `
           <div class="mockup-caja" style="padding:0; overflow:hidden; max-width:420px;">
             <div style="background:linear-gradient(135deg,var(--primary),var(--primary-dark)); color:#fff; padding:14px 16px;">
-              <div style="font-weight:800; font-size:0.85rem;">🤝 La Concordia</div>
+              <div style="display:flex; align-items:center; gap:7px; font-weight:800; font-size:0.85rem;"><img src="https://jeancarlozelaya.github.io/Concordia/icono.png" alt="La Concordia" style="width:20px; height:20px; border-radius:5px; object-fit:cover; background:#fff; padding:1px;"> La Concordia</div>
               <div style="font-size:0.7rem; opacity:0.9; margin-top:3px;">Estado de Cuenta · Año 2026</div>
             </div>
             <div style="padding:12px 14px; font-size:0.68rem;">
@@ -1631,7 +1771,7 @@ const RECORRIDOS = {
         mockup: `
           <div class="mockup-caja">
             <div style="display:flex; gap:4px; flex-wrap:wrap; justify-content:center;">
-              <span style="background:var(--border-soft); color:var(--text-muted); padding:6px 10px; border-radius:12px; font-size:0.7rem; font-weight:700;">Meses</span>
+              <span style="background:var(--border-soft); color:var(--text-muted); padding:6px 10px; border-radius:12px; font-size:0.7rem; font-weight:700;">Estado de Cuenta</span>
               <span class="elem-visual destacado" style="padding:6px 12px; border-radius:12px; font-size:0.7rem; font-weight:800; margin:0;">
                 <i class="fas fa-university me-1"></i> Datos de Depósito
               </span>
@@ -1641,7 +1781,7 @@ const RECORRIDOS = {
       },
       {
         titulo: 'Copia los datos',
-        explicacion: 'Verás el <strong>banco</strong>, el <strong>número de cuenta</strong> y el <strong>titular</strong>. Toca el botón <strong>"Copiar"</strong> para copiar el número fácilmente.',
+        explicacion: 'Verás el <strong>banco</strong>, el <strong>número de cuenta</strong> y el <strong>titular</strong> (cargados automáticamente desde la configuración de tesorería para estar siempre actualizados). Toca <strong>"Copiar"</strong> para copiar el número.',
         mockup: `
           <div class="mockup-caja">
             <div class="mockup-titulo"><i class="fas fa-university"></i> BAC Credomatic</div>
@@ -1745,20 +1885,36 @@ const RECORRIDOS = {
             </div>
           </div>
         `
+      },
+      {
+        titulo: 'Bloqueo con huella o PIN (opcional)',
+        explicacion: 'En la app de Android puedes activar protección biométrica tocando el <strong>ícono de huella</strong> en la barra superior (disponible tanto para vecinos como para el tesorero). Cuando se ilumine en <strong>verde</strong>, la app pedirá tu huella o PIN al volver a abrirla.',
+        mockup: `
+          <div class="mockup-caja">
+            <div style="display:flex; gap:8px; justify-content:flex-end; background:var(--primary); padding:10px; border-radius:8px; margin-bottom:8px;">
+              <div style="width:32px; height:32px; border-radius:50%; background:rgba(46,204,113,0.32); border:1.5px solid #2ecc71; color:#eafff3; display:flex; align-items:center; justify-content:center; font-size:0.9rem;"><i class="fas fa-fingerprint"></i></div>
+              <div style="width:32px; height:32px; border-radius:50%; background:rgba(255,255,255,0.2); color:#fff; display:flex; align-items:center; justify-content:center; font-size:0.9rem;"><i class="fas fa-user-circle"></i></div>
+              <div style="width:32px; height:32px; border-radius:50%; background:rgba(255,255,255,0.2); color:#fff; display:flex; align-items:center; justify-content:center; font-size:0.9rem;"><i class="fas fa-sign-out-alt"></i></div>
+            </div>
+            <div style="text-align:center; font-size:0.7rem; color:var(--accent-dark); font-weight:700;">
+              <i class="fas fa-lock me-1"></i> Verde = bloqueo con huella activo (toca de nuevo para desactivar)
+            </div>
+          </div>
+        `
       }
     ]
   },
 
   'qr-residente': {
-    titulo: 'Mi QR de residente',
+    titulo: 'Mi QR de residente (Pase dorado)',
     pasos: [
       {
         titulo: 'Abre "Accesos QR"',
-        explicacion: 'En el menú superior, toca la pestaña <strong>"Accesos QR"</strong> para ver tu código de residente.',
+        explicacion: 'En el menú superior, toca la pestaña <strong>"Accesos QR"</strong> para ver tu pase permanente de residente.',
         mockup: `
           <div class="mockup-caja">
             <div style="display:flex; gap:4px; flex-wrap:wrap; justify-content:center;">
-              <span style="background:var(--border-soft); color:var(--text-muted); padding:6px 10px; border-radius:12px; font-size:0.7rem; font-weight:700;">Meses</span>
+              <span style="background:var(--border-soft); color:var(--text-muted); padding:6px 10px; border-radius:12px; font-size:0.7rem; font-weight:700;">Mi Historial</span>
               <span class="elem-visual destacado" style="padding:6px 12px; border-radius:12px; font-size:0.7rem; font-weight:800; margin:0; background:var(--purple); color:#fff; border-color:var(--purple);">
                 <i class="fas fa-qrcode me-1"></i> Accesos QR
               </span>
@@ -1767,38 +1923,35 @@ const RECORRIDOS = {
         `
       },
       {
-        titulo: 'Tu QR aparece',
-        explicacion: 'La primera tarjeta muestra tu <strong>QR de residente</strong>. Es un código <strong>permanente</strong> asociado a tu casa. Puedes descargarlo o compartirlo con tu familia.',
+        titulo: 'Tu Pase Dorado permanente',
+        explicacion: 'La primera tarjeta muestra tu <strong>QR de residente</strong> (código <code>LCR-...</code>), que es <strong>permanente</strong> y exclusivo de tu casa. Al descargarlo o compartirlo, la app genera una <strong>tarjeta dorada oficial</strong> con el nombre de la colonia y tu número de casa para mostrar rápidamente en caseta.',
         mockup: `
-          <div class="mockup-caja" style="text-align:center;">
-            <div class="mockup-titulo" style="justify-content:center;"><i class="fas fa-id-card"></i> Mi QR de Residente</div>
-            <div style="width:110px; height:110px; background:#fff; border:4px solid var(--border); border-radius:12px; margin:0 auto 10px; display:flex; align-items:center; justify-content:center; font-size:2.8rem; color:var(--primary);">
+          <div class="mockup-caja" style="background:linear-gradient(135deg,#0f3a66,#1a5490); color:#f5d076; text-align:center; padding:14px; border-radius:12px; border:2px solid #d4af37;">
+            <div style="font-size:0.62rem; letter-spacing:1.4px; font-weight:800;">PASE DORADO DE RESIDENTE</div>
+            <div style="font-size:0.95rem; font-weight:900; margin:3px 0 8px; color:#fff;">Residencial La Concordia · Casa F10</div>
+            <div style="width:94px; height:94px; background:#fff; border-radius:10px; margin:0 auto 8px; display:flex; align-items:center; justify-content:center; font-size:2.5rem; color:var(--primary);">
               <i class="fas fa-qrcode"></i>
             </div>
-            <div style="font-family:monospace; font-size:0.65rem; color:var(--text-muted); margin-bottom:8px;">LCR-A1B2C3D4E5F6</div>
-            <div style="display:flex; gap:5px; justify-content:center; flex-wrap:wrap;">
-              <span style="background:var(--primary); color:#fff; padding:5px 12px; border-radius:12px; font-size:0.68rem; font-weight:700;">Descargar</span>
-              <span style="background:var(--info); color:#fff; padding:5px 12px; border-radius:12px; font-size:0.68rem; font-weight:700;">Compartir</span>
-            </div>
+            <div style="font-family:monospace; font-size:0.65rem; color:#f5d076;">LCR-A1B2C3D4E5F6</div>
           </div>
         `
       },
       {
-        titulo: 'Descarga el QR',
-        explicacion: 'Toca <strong>"Descargar"</strong> para guardar la imagen en la galería de tu celular. Puedes imprimirla o guardarla en un lugar seguro.',
+        titulo: 'Descarga la tarjeta dorada',
+        explicacion: 'Toca <strong>"Descargar"</strong> para guardar tu pase dorado como imagen en la galería de tu celular. Puedes tenerlo en favoritos para mostrarlo en caseta o imprimirlo.',
         mockup: `
           <div class="mockup-caja" style="text-align:center;">
             <div style="font-size:2.2rem; margin-bottom:8px;">⬇️</div>
-            <div class="mockup-titulo" style="justify-content:center; color:var(--accent-dark);"><i class="fas fa-check-circle"></i> QR descargado</div>
+            <div class="mockup-titulo" style="justify-content:center; color:var(--accent-dark);"><i class="fas fa-check-circle"></i> Pase dorado descargado</div>
             <div style="font-size:0.72rem; color:var(--text-soft); line-height:1.5;">
-              La imagen se guardó en tu galería como <strong>QR-Residente-F10.png</strong>
+              La tarjeta se guardó en tu galería como <strong>QR-Residente-F10.png</strong>
             </div>
           </div>
         `
       },
       {
         titulo: 'Comparte con tu familia',
-        explicacion: 'Toca <strong>"Compartir"</strong> para enviarlo por WhatsApp a los miembros de tu familia. Guárdenlo en sus celulares para entrar a la residencial.',
+        explicacion: 'Toca <strong>"Compartir"</strong> para enviar la tarjeta dorada por WhatsApp a los miembros de tu familia. Guárdenla en sus celulares para entrar fácilmente a la residencial.',
         mockup: `
           <div class="mockup-caja">
             <div style="display:flex; gap:6px; justify-content:center; margin-bottom:8px;">
@@ -1807,7 +1960,7 @@ const RECORRIDOS = {
               <div style="width:38px; height:38px; border-radius:10px; background:var(--primary); color:#fff; display:flex; align-items:center; justify-content:center; font-size:1.1rem;"><i class="fas fa-envelope"></i></div>
             </div>
             <div style="text-align:center; font-size:0.72rem; color:var(--text-muted);">
-              Comparte por WhatsApp, Telegram o correo
+              Comparte la tarjeta por WhatsApp, Telegram o correo
             </div>
           </div>
         `
@@ -1916,18 +2069,34 @@ const RECORRIDOS = {
         `
       },
       {
-        titulo: 'Crea y comparte el QR',
-        explicacion: 'Toca <strong>"Crear QR"</strong>. El código se genera y puedes <strong>descargarlo</strong> o <strong>compartirlo por WhatsApp</strong> con tu visitante.',
+        titulo: 'Comparte la tarjeta invitación',
+        explicacion: 'Toca <strong>"Crear QR"</strong>. La app genera una <strong>tarjeta invitación</strong> con el nombre del visitante, vigencia, usos y código <code>LCV-...</code> listo para descargar o compartir directo por WhatsApp.',
         mockup: `
-          <div class="mockup-caja" style="text-align:center;">
-            <div class="mockup-titulo" style="justify-content:center; color:var(--accent-dark);"><i class="fas fa-check-circle"></i> QR creado</div>
-            <div style="width:100px; height:100px; background:#fff; border:4px solid var(--border); border-radius:10px; margin:0 auto 10px; display:flex; align-items:center; justify-content:center; font-size:2.5rem; color:var(--purple);">
+          <div class="mockup-caja" style="text-align:center; border:2px solid var(--accent);">
+            <div style="font-size:0.65rem; font-weight:800; color:var(--accent-dark); letter-spacing:1px;">INVITACIÓN DE ACCESO</div>
+            <div style="font-weight:800; color:var(--primary); font-size:0.86rem; margin:2px 0 8px;">José Martínez · Casa F10</div>
+            <div style="width:94px; height:94px; background:#fff; border:3px solid var(--border); border-radius:10px; margin:0 auto 8px; display:flex; align-items:center; justify-content:center; font-size:2.4rem; color:var(--purple);">
               <i class="fas fa-qrcode"></i>
             </div>
-            <div style="font-size:0.72rem; color:var(--text-soft); margin-bottom:8px;">QR de José Martínez · 8h</div>
+            <div style="font-size:0.68rem; color:var(--text-soft); margin-bottom:8px;">Válido por 8 horas · 1 uso · LCV-9X8Y7Z</div>
             <div style="display:flex; gap:5px; justify-content:center;">
               <span style="background:var(--primary); color:#fff; padding:5px 12px; border-radius:12px; font-size:0.68rem; font-weight:700;">Descargar</span>
               <span style="background:#25D366; color:#fff; padding:5px 12px; border-radius:12px; font-size:0.68rem; font-weight:700;"><i class="fab fa-whatsapp me-1"></i>Compartir</span>
+            </div>
+          </div>
+        `
+      },
+      {
+        titulo: 'Alerta automática al ingresar',
+        explicacion: 'Cuando el guardia escanee la invitación en caseta, recibirás una <strong>notificación push al instante</strong> en tu celular avisándote que tu visitante acaba de entrar, y el acceso quedará guardado en tu <strong>Historial QR</strong>.',
+        mockup: `
+          <div class="mockup-caja">
+            <div style="background:#eafaf1; border-left:4px solid var(--accent); padding:10px 12px; border-radius:8px; font-size:0.75rem; margin-bottom:8px;">
+              <strong>🚗 Visitante ingresando</strong><br>
+              José Martínez acaba de ingresar a la colonia para tu casa.
+            </div>
+            <div style="text-align:center; font-size:0.68rem; color:var(--text-muted);">
+              <i class="fas fa-bell me-1" style="color:var(--primary);"></i> Toca la notificación para ir directo al historial de accesos
             </div>
           </div>
         `
@@ -1945,14 +2114,15 @@ const RECORRIDOS = {
           <div class="mockup-caja">
             <div style="display:flex; align-items:center; gap:8px; padding:10px; border:1px solid var(--border); border-radius:8px;">
               <div style="width:32px; height:32px; border-radius:50%; background:rgba(52,152,219,0.15); color:var(--info); display:flex; align-items:center; justify-content:center; font-size:0.85rem;"><i class="fas fa-qrcode"></i></div>
-              <div style="flex:1;">
+              <div style="flex:1; min-width:0;">
                 <div style="font-weight:700; font-size:0.75rem;">José Martínez <span style="background:rgba(46,204,113,0.15); color:var(--accent-dark); padding:1px 6px; border-radius:8px; font-size:0.55rem; font-weight:800;">ACTIVO</span></div>
                 <div style="font-size:0.62rem; color:var(--text-muted);">Expira 24/12 14:00 · HAB1234</div>
               </div>
               <div style="display:flex; gap:3px;">
-                <div style="width:22px; height:22px; border-radius:50%; background:var(--info); color:#fff; display:flex; align-items:center; justify-content:center; font-size:0.6rem;"><i class="fas fa-eye"></i></div>
-                <div style="width:22px; height:22px; border-radius:50%; background:var(--warning); color:#fff; display:flex; align-items:center; justify-content:center; font-size:0.6rem;"><i class="fas fa-edit"></i></div>
-                <div style="width:22px; height:22px; border-radius:50%; background:var(--danger); color:#fff; display:flex; align-items:center; justify-content:center; font-size:0.6rem;"><i class="fas fa-trash"></i></div>
+                <div style="width:22px; height:22px; border-radius:50%; background:var(--info); color:#fff; display:flex; align-items:center; justify-content:center; font-size:0.58rem;"><i class="fas fa-eye"></i></div>
+                <div style="width:22px; height:22px; border-radius:50%; background:var(--warning); color:#fff; display:flex; align-items:center; justify-content:center; font-size:0.58rem;"><i class="fas fa-edit"></i></div>
+                <div style="width:22px; height:22px; border-radius:50%; background:#7f8c8d; color:#fff; display:flex; align-items:center; justify-content:center; font-size:0.58rem;"><i class="fas fa-ban"></i></div>
+                <div style="width:22px; height:22px; border-radius:50%; background:var(--danger); color:#fff; display:flex; align-items:center; justify-content:center; font-size:0.58rem;"><i class="fas fa-trash"></i></div>
               </div>
             </div>
           </div>
@@ -2022,17 +2192,17 @@ const RECORRIDOS = {
     pasos: [
       {
         titulo: 'Baja al historial',
-        explicacion: 'En la pestaña "Accesos QR", baja hasta la tarjeta <strong>"Historial de Accesos"</strong>. Ahí se registra cada intento de entrada con tus QRs.',
+        explicacion: 'En la pestaña "Accesos QR", baja hasta la tarjeta <strong>"Historial de Accesos"</strong>. También puedes llegar directo al tocar una notificación push de llegada de visitante.',
         mockup: `
           <div class="mockup-caja">
             <div class="mockup-titulo"><i class="fas fa-history"></i> Historial de Accesos</div>
             <div style="display:flex; align-items:center; gap:8px; padding:8px; border:1px solid var(--border); border-radius:6px; margin-bottom:6px;">
               <div style="width:26px; height:26px; border-radius:50%; background:rgba(46,204,113,0.15); color:var(--accent); display:flex; align-items:center; justify-content:center; font-size:0.75rem;"><i class="fas fa-check"></i></div>
-              <div style="flex:1;"><div style="font-weight:700; font-size:0.75rem;">Residente · PERMITIDO</div><div style="font-size:0.62rem; color:var(--text-muted);">Hoy 08:15 · Guardia López</div></div>
+              <div style="flex:1;"><div style="font-weight:700; font-size:0.75rem;">Residente · PERMITIDO</div><div style="font-size:0.62rem; color:var(--text-muted);">Hoy 08:15 · Guardia</div></div>
             </div>
             <div style="display:flex; align-items:center; gap:8px; padding:8px; border:1px solid var(--border); border-radius:6px;">
               <div style="width:26px; height:26px; border-radius:50%; background:rgba(231,76,60,0.15); color:var(--danger); display:flex; align-items:center; justify-content:center; font-size:0.75rem;"><i class="fas fa-times"></i></div>
-              <div style="flex:1;"><div style="font-weight:700; font-size:0.75rem;">Visitante · VENCIDO</div><div style="font-size:0.62rem; color:var(--text-muted);">Ayer 20:30 · Guardia Pérez</div></div>
+              <div style="flex:1;"><div style="font-weight:700; font-size:0.75rem;">Visitante · VENCIDO</div><div style="font-size:0.62rem; color:var(--text-muted);">Ayer 20:30 · Guardia</div></div>
             </div>
           </div>
         `
@@ -2078,11 +2248,11 @@ const RECORRIDOS = {
     pasos: [
       {
         titulo: 'Accede a la parte de seguridad',
-        explicacion: 'El guardia tiene <strong>acceso a la parte de seguridad</strong> de La Concordia. Al ingresar, verá una pantalla con el ícono de escudo y un campo para la contraseña de seguridad.',
+        explicacion: 'El guardia tiene <strong>acceso a la pantalla de seguridad</strong> de La Concordia. Al ingresar verá el logo de la residencial y el campo para la contraseña de seguridad.',
         mockup: `
           <div class="mockup-caja">
             <div style="text-align:center; margin-bottom:12px;">
-              <div style="width:56px; height:56px; background:rgba(26,84,144,0.1); border-radius:50%; margin:0 auto 8px; display:flex; align-items:center; justify-content:center; font-size:1.4rem; color:var(--primary);"><i class="fas fa-shield-alt"></i></div>
+              <img src="https://jeancarlozelaya.github.io/Concordia/icono.png" alt="La Concordia" style="width:56px; height:56px; border-radius:14px; object-fit:cover; margin:0 auto 8px; display:block; box-shadow:0 3px 10px rgba(26,84,144,0.18);">
               <div style="font-weight:800; color:var(--primary); font-size:0.88rem;">La Concordia</div>
               <div style="font-size:0.68rem; color:var(--text-muted);">Control de Accesos · Seguridad</div>
             </div>
@@ -2148,14 +2318,14 @@ const RECORRIDOS = {
       },
       {
         titulo: 'Apunta al código',
-        explicacion: 'Apunta la cámara al código QR que muestra el residente o visitante. La app detecta el código automáticamente.',
+        explicacion: 'Apunta la cámara al código QR que muestra el residente o visitante. La app lo detecta automáticamente. De noche puedes activar el botón de <strong>linterna (⚡)</strong> si tu dispositivo la soporta.',
         mockup: `
           <div class="mockup-caja" style="background:#000; padding:20px;">
             <div style="position:relative; width:180px; height:180px; margin:0 auto; border:3px solid var(--accent); border-radius:12px; background:#1a1a1a; display:flex; align-items:center; justify-content:center;">
               <i class="fas fa-qrcode" style="font-size:5rem; color:#666;"></i>
               <div style="position:absolute; inset:-6px; border:2px dashed var(--accent); border-radius:14px; animation: pulsoBoton 1.5s infinite;"></div>
             </div>
-            <div style="text-align:center; color:#fff; font-size:0.72rem; margin-top:10px;">Coloca el código dentro del recuadro</div>
+            <div style="text-align:center; color:#fff; font-size:0.72rem; margin-top:10px;">Coloca el código dentro del recuadro · ⚡ Linterna disponible</div>
           </div>
         `
       },
@@ -2174,12 +2344,12 @@ const RECORRIDOS = {
       },
       {
         titulo: 'Resultado: PERMITIDO (verde)',
-        explicacion: 'Si el código es válido, la pantalla se pone <strong>verde</strong> con un check grande. Muestra la casa, nombre del visitante, placa y hora de expiración.',
+        explicacion: 'Si el código es válido, la pantalla se pone <strong>verde</strong> con un check grande y vibra brevemente. Muestra casa, visitante, placa y vigencia. Cuando es un <strong>visitante</strong>, el vecino recibe una <strong>notificación push automática</strong>.',
         mockup: `
-          <div class="mockup-caja" style="background:linear-gradient(160deg,#27ae60,#1e8449); color:#fff; text-align:center; padding:20px;">
-            <i class="fas fa-check-circle" style="font-size:3rem; margin-bottom:8px;"></i>
-            <div style="font-weight:900; font-size:1.1rem; margin-bottom:4px;">PERMITIDO</div>
-            <div style="font-size:0.72rem; opacity:0.9; margin-bottom:10px;">Código válido</div>
+          <div class="mockup-caja" style="background:linear-gradient(160deg,#27ae60,#1e8449); color:#fff; text-align:center; padding:18px;">
+            <i class="fas fa-check-circle" style="font-size:2.8rem; margin-bottom:6px;"></i>
+            <div style="font-weight:900; font-size:1.05rem; margin-bottom:4px;">ACCESO PERMITIDO</div>
+            <div style="display:inline-block; background:rgba(255,255,255,0.2); padding:3px 10px; border-radius:12px; font-size:0.65rem; font-weight:700; margin-bottom:10px;"><i class="fas fa-bell me-1"></i> Residente notificado</div>
             <div style="background:rgba(255,255,255,0.15); border-radius:6px; padding:8px; font-size:0.7rem; text-align:left;">
               <div style="display:flex; justify-content:space-between; padding:2px 0;"><span style="opacity:0.8;">Casa:</span><strong>F10</strong></div>
               <div style="display:flex; justify-content:space-between; padding:2px 0;"><span style="opacity:0.8;">Visitante:</span><strong>José Martínez</strong></div>
@@ -2251,7 +2421,7 @@ const RECORRIDOS = {
       },
       {
         titulo: 'Mismo resultado que el escáner',
-        explicacion: 'Verás el mismo resultado que con el escáner: verde (permitido), naranja (vencido/usado) o rojo (inválido). El historial se actualiza igual.',
+        explicacion: 'Verás el mismo resultado que con el escáner: verde (permitido), naranja (vencido/usado) o rojo (inválido). Si es un visitante permitido, también se envía la notificación push al vecino.',
         mockup: `
           <div class="mockup-caja" style="text-align:center;">
             <div style="font-size:2rem; margin-bottom:6px;">✅</div>
@@ -2284,7 +2454,7 @@ const RECORRIDOS = {
       },
       {
         titulo: 'Busca una casa',
-        explicacion: 'Usa el <strong>buscador</strong> para encontrar rápidamente una casa por número o por nombre del propietario.',
+        explicacion: 'Usa el <strong>buscador</strong> para encontrar rápidamente una casa por número, nombre del propietario o número de teléfono.',
         mockup: `
           <div class="mockup-caja">
             <div style="position:relative;">
@@ -2323,6 +2493,67 @@ const RECORRIDOS = {
             <div class="mockup-titulo" style="justify-content:center;">Contactar a la casa</div>
             <div style="font-size:0.72rem; color:var(--text-soft); line-height:1.5;">
               El sistema abre la app de teléfono o WhatsApp del guardia con el contacto listo.
+            </div>
+          </div>
+        `
+      }
+    ]
+  },
+
+  'avisos-admin': {
+    titulo: 'Publicar avisos (Tesorero)',
+    pasos: [
+      {
+        titulo: 'Abre "Avisos" y toca "Nuevo aviso"',
+        explicacion: 'En el panel del tesorero, <strong>"Avisos"</strong> es la primera pestaña. Toca el botón <strong>"Nuevo aviso"</strong> para redactar un comunicado para toda la colonia.',
+        mockup: `
+          <div class="mockup-caja">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+              <div style="font-weight:800; color:var(--primary); font-size:0.82rem;"><i class="fas fa-bullhorn me-1"></i> Avisos</div>
+              <div class="elem-visual destacado" style="background:var(--primary); color:#fff; padding:6px 12px; border-radius:10px; font-size:0.7rem; font-weight:800; border-color:var(--primary); margin:0;">
+                <i class="fas fa-plus me-1"></i> Nuevo aviso
+              </div>
+            </div>
+          </div>
+        `
+      },
+      {
+        titulo: 'Escribe título y mensaje',
+        explicacion: 'Indica un <strong>título claro</strong> (ej: <em>Corte de agua programado</em>, <em>Asamblea general</em>) y el <strong>mensaje</strong> con fecha, hora y detalles importantes.',
+        mockup: `
+          <div class="mockup-caja">
+            <div class="mockup-titulo"><i class="fas fa-bullhorn"></i> Nuevo Comunicado</div>
+            <div style="font-size:0.65rem; font-weight:700; color:var(--text-soft); margin-bottom:2px;">Título *</div>
+            <div style="background:#fff; border:2px solid var(--info); border-radius:6px; padding:6px 10px; font-size:0.75rem; font-weight:700; margin-bottom:6px;">Asamblea vecinal</div>
+            <div style="font-size:0.65rem; font-weight:700; color:var(--text-soft); margin-bottom:2px;">Mensaje *</div>
+            <div style="background:#fff; border:2px solid var(--border); border-radius:6px; padding:6px 10px; font-size:0.72rem; color:var(--text-soft);">Domingo 4:00 p.m. en el área verde.</div>
+          </div>
+        `
+      },
+      {
+        titulo: 'Adjunta una imagen (opcional)',
+        explicacion: 'Puedes agregar una <strong>foto o afiche</strong>. La app la comprime automáticamente y también se mostrará dentro de la notificación push de los vecinos.',
+        mockup: `
+          <div class="mockup-caja">
+            <div style="border:2px dashed #cbd5e0; border-radius:10px; padding:16px; text-align:center; background:#fafbfc;">
+              <i class="fas fa-image" style="font-size:1.5rem; color:var(--info); margin-bottom:6px; display:block;"></i>
+              <div style="font-size:0.74rem; font-weight:700; color:var(--text-soft);">Toca para adjuntar imagen (opcional)</div>
+              <div style="font-size:0.64rem; color:var(--text-muted); margin-top:2px;">Se optimiza automáticamente para envío rápido</div>
+            </div>
+          </div>
+        `
+      },
+      {
+        titulo: 'Publica o elimina avisos',
+        explicacion: 'Toca <strong>"Publicar aviso"</strong>: se enviará una <strong>notificación push automáticamente</strong> a todos los vecinos activos (y se guardará en su app). Para borrar un aviso antiguo, toca el botón rojo <strong>"Eliminar"</strong> en la tarjeta.',
+        mockup: `
+          <div class="mockup-caja">
+            <div style="background:var(--primary); color:#fff; text-align:center; padding:9px; border-radius:8px; font-weight:800; font-size:0.8rem; margin-bottom:10px;" class="boton-pulso">
+              <i class="fas fa-paper-plane me-1"></i> Publicar aviso
+            </div>
+            <div style="display:flex; justify-content:space-between; align-items:center; padding:8px; border:1px solid var(--border); border-radius:8px;">
+              <span style="font-size:0.72rem; font-weight:700;">Asamblea vecinal</span>
+              <span style="background:var(--danger); color:#fff; padding:4px 10px; border-radius:6px; font-size:0.66rem; font-weight:800;"><i class="fas fa-trash me-1"></i>Eliminar</span>
             </div>
           </div>
         `
@@ -2407,7 +2638,7 @@ const RECORRIDOS = {
     pasos: [
       {
         titulo: 'Ve a "Pendientes"',
-        explicacion: 'En el panel del tesorero, toca la pestaña <strong>"Pendientes"</strong>. Verás todas las aportaciones que los vecinos enviaron y esperan aprobación.',
+        explicacion: 'En el panel del tesorero, toca la pestaña <strong>"Pendientes"</strong> (o toca directo una notificación push de nuevo pago). Verás todas las aportaciones que esperan aprobación.',
         mockup: `
           <div class="mockup-caja">
             <div style="display:flex; gap:4px; flex-wrap:wrap; justify-content:center;">
@@ -2487,13 +2718,13 @@ const RECORRIDOS = {
       },
       {
         titulo: '¡Aprobado!',
-        explicacion: 'Cuando apruebas una aportación, se refleja automáticamente en el saldo de la colonia y en el estado del vecino. ¡Todo queda registrado!',
+        explicacion: 'Cuando apruebas o rechazas una aportación, se envía una <strong>notificación push automática</strong> al vecino, y si fue aprobada se suma al saldo de la colonia al instante.',
         mockup: `
           <div class="mockup-caja" style="text-align:center;">
             <div style="font-size:2.2rem; margin-bottom:6px;">✅</div>
             <div class="mockup-titulo" style="justify-content:center; color:var(--accent-dark);"><i class="fas fa-check-double"></i> Aportación aprobada</div>
             <div style="font-size:0.78rem; color:var(--text-soft); line-height:1.5;">
-              Se sumó al saldo de la colonia y el vecino ya la verá como pagada.
+              Se sumó al saldo de la colonia y el vecino recibió la notificación.
             </div>
           </div>
         `
@@ -2609,29 +2840,29 @@ const RECORRIDOS = {
       },
       {
         titulo: 'Llena los datos del gasto',
-        explicacion: 'Ingresa la <strong>fecha</strong>, el <strong>monto</strong> y una <strong>observación obligatoria</strong> (motivo del gasto). Opcionalmente sube un comprobante.',
+        explicacion: 'Ingresa la <strong>fecha</strong>, el <strong>monto</strong> (<strong>acepta centavos/decimales</strong>, ej: <code>1245.50</code>) y una <strong>observación obligatoria</strong> (motivo del gasto). Opcionalmente sube un comprobante.',
         mockup: `
           <div class="mockup-caja">
             <div class="mockup-titulo"><i class="fas fa-minus-circle" style="color:var(--danger);"></i> Registrar Egreso</div>
             <div style="font-size:0.62rem; font-weight:700; color:var(--text-soft); margin-bottom:2px;">Fecha</div>
             <div style="background:#fff; border:2px solid var(--border); border-radius:6px; padding:6px 10px; font-size:0.75rem; margin-bottom:6px;">15/03/2026</div>
-            <div style="font-size:0.62rem; font-weight:700; color:var(--text-soft); margin-bottom:2px;">Monto (L.)</div>
-            <div style="background:#fff; border:2px solid var(--border); border-radius:6px; padding:6px 10px; font-size:0.75rem; margin-bottom:6px;">500</div>
+            <div style="font-size:0.62rem; font-weight:700; color:var(--text-soft); margin-bottom:2px;">Monto (L. · acepta centavos)</div>
+            <div style="background:#fff; border:2px solid var(--info); border-radius:6px; padding:6px 10px; font-size:0.75rem; font-weight:700; margin-bottom:6px;">1245.50</div>
             <div style="font-size:0.62rem; font-weight:700; color:var(--text-soft); margin-bottom:2px;">Observación *</div>
-            <div style="background:#fff; border:2px solid var(--border); border-radius:6px; padding:6px 10px; font-size:0.72rem; color:var(--text-muted);">Pago de vigilancia</div>
+            <div style="background:#fff; border:2px solid var(--border); border-radius:6px; padding:6px 10px; font-size:0.72rem; color:var(--text-muted);">Mantenimiento de portón</div>
           </div>
         `
       },
       {
         titulo: 'Registra el egreso',
-        explicacion: 'Toca <strong>"Registrar"</strong>. Se descuenta automáticamente del saldo de la colonia y queda visible para todos los vecinos.',
+        explicacion: 'Toca <strong>"Registrar"</strong>. Se descuenta automáticamente del saldo de la colonia, queda visible en Movimientos y envía una <strong>notificación push</strong> a los vecinos.',
         mockup: `
           <div class="mockup-caja" style="text-align:center;">
             <div style="background:var(--danger); color:#fff; text-align:center; padding:10px; border-radius:8px; font-weight:800; font-size:0.82rem; margin-bottom:10px;" class="boton-pulso">
               <i class="fas fa-check me-1"></i> Registrar
             </div>
             <div style="font-size:0.72rem; color:var(--text-soft);">
-              Se descuenta del saldo automáticamente.
+              Se descuenta del saldo y notifica a los vecinos.
             </div>
           </div>
         `
@@ -2683,7 +2914,7 @@ const RECORRIDOS = {
       },
       {
         titulo: 'Llena los datos',
-        explicacion: 'Ingresa la <strong>fecha</strong>, el <strong>monto</strong> y una <strong>observación</strong> (ej: "Intereses de marzo"). Opcionalmente sube un comprobante. Toca <strong>"Registrar"</strong>.',
+        explicacion: 'Ingresa la <strong>fecha</strong>, el <strong>monto</strong> (acepta centavos, ej: <code>150.50</code>) y una <strong>observación</strong>. Opcionalmente sube un comprobante y toca <strong>"Registrar"</strong> (se suma al saldo y notifica por push a los vecinos).',
         mockup: `
           <div class="mockup-caja">
             <div class="mockup-titulo"><i class="fas fa-piggy-bank" style="color:var(--info);"></i> Registrar Interés</div>
@@ -2802,7 +3033,7 @@ const RECORRIDOS = {
         mockup: `
           <div class="mockup-caja" style="padding:0; overflow:hidden; max-width:420px;">
             <div style="background:linear-gradient(135deg,var(--primary),var(--primary-dark)); color:#fff; padding:14px 16px;">
-              <div style="font-weight:800; font-size:0.85rem;">🤝 La Concordia</div>
+              <div style="display:flex; align-items:center; gap:7px; font-weight:800; font-size:0.85rem;"><img src="https://jeancarlozelaya.github.io/Concordia/icono.png" alt="La Concordia" style="width:20px; height:20px; border-radius:5px; object-fit:cover; background:#fff; padding:1px;"> La Concordia</div>
               <div style="font-size:0.7rem; opacity:0.9; margin-top:3px;">Estado de Cuenta Global · Año 2026</div>
             </div>
             <div style="padding:12px 14px; font-size:0.68rem;">
@@ -2939,6 +3170,63 @@ const RECORRIDOS = {
             <div style="font-size:0.72rem; color:var(--text-soft); line-height:1.5;">
               Entrégasela al vecino de la <strong>Casa F10</strong>. Deberá cambiarla al entrar.
             </div>
+          </div>
+        `
+      }
+    ]
+  },
+
+  'notificaciones-push': {
+    titulo: 'Notificaciones push',
+    pasos: [
+      {
+        titulo: 'Alertas en tiempo real',
+        explicacion: 'La app te avisa al instante cuando hay <strong>comunicados de la colonia</strong> (incluso con imagen), cuando el tesorero aprueba o rechaza tu pago, cuando se registra un egreso o interés, en recordatorios de fin de mes y cuando tu <strong>visitante QR</strong> entra en caseta.',
+        mockup: `
+          <div class="mockup-caja">
+            <div style="background:#f4f8fc; border-left:4px solid var(--primary); padding:10px 12px; border-radius:8px; font-size:0.76rem; margin-bottom:8px;">
+              <strong>🚗 Visitante ingresando</strong><br>
+              José Martínez acaba de ingresar a la colonia para tu casa.
+            </div>
+            <div style="background:#eafaf1; border-left:4px solid var(--accent); padding:10px 12px; border-radius:8px; font-size:0.76rem;">
+              <strong>✅ Pago aprobado</strong><br>
+              Tu aportación mensual fue confirmada por tesorería.
+            </div>
+          </div>
+        `
+      },
+      {
+        titulo: 'Te llevan directo a la sección',
+        explicacion: 'Al tocar cualquier notificación, la app abre <strong>automáticamente</strong> la pestaña exacta: <strong>Avisos</strong> para comunicados, <strong>Mi Historial</strong> para pagos o recordatorios, <strong>Movimientos</strong> para egresos/intereses, <strong>Historial QR</strong> para visitas y <strong>Pendientes</strong> para el tesorero.',
+        mockup: `
+          <div class="mockup-caja" style="font-size:0.72rem; line-height:1.9; color:var(--text-soft);">
+            <div>📢 <strong>Aviso</strong> → Pestaña Avisos (y se guarda en tu celular)</div>
+            <div>✅ <strong>Pago / Rechazo</strong> → Mi Historial → Mis Aportaciones</div>
+            <div>📅 <strong>Recordatorio</strong> → Mi Historial → Calendario de Pagos</div>
+            <div>🚗 <strong>Visitante QR</strong> → Accesos QR → Historial</div>
+          </div>
+        `
+      },
+      {
+        titulo: 'Acepta el permiso al entrar',
+        explicacion: 'En Android 13 o superior, al iniciar sesión por primera vez la app te pedirá permiso para mostrar notificaciones. Toca <strong>Permitir</strong>.',
+        mockup: `
+          <div class="mockup-caja" style="text-align:center;">
+            <i class="fas fa-bell" style="font-size:2rem; color:var(--primary); margin-bottom:8px;"></i>
+            <div style="font-size:0.78rem; font-weight:700;">¿Permitir que La Concordia envíe notificaciones?</div>
+            <div style="margin-top:10px; display:inline-block; background:var(--primary); color:#fff; padding:6px 16px; border-radius:14px; font-size:0.74rem; font-weight:700;">Permitir</div>
+          </div>
+        `
+      },
+      {
+        titulo: '¿La rechazaste por error?',
+        explicacion: 'Ve a <strong>Ajustes del teléfono → Aplicaciones → La Concordia → Notificaciones</strong> y activa el interruptor. Luego abre la app una vez para sincronizar.',
+        mockup: `
+          <div class="mockup-caja" style="font-size:0.76rem; color:var(--text-soft); line-height:1.7;">
+            1. Abre <strong>Ajustes</strong> → <strong>Aplicaciones</strong><br>
+            2. Selecciona <strong>La Concordia</strong><br>
+            3. Entra a <strong>Notificaciones</strong><br>
+            4. Activa <strong>Mostrar notificaciones</strong>
           </div>
         `
       }
