@@ -898,9 +898,12 @@ function mostrarResultado(res) {
       } else if (pi.motivo === "sin_dispositivos") {
         pushPill.classList.add("muted");
         pushPill.innerHTML = '<i class="fas fa-bell-slash"></i> Residente sin notificaciones activas';
-      } else if (pi.motivo === "sin_secreto" || pi.motivo === "no_autorizado") {
+      } else if (pi.motivo === "sin_secreto") {
         pushPill.classList.add("warn");
-        pushPill.innerHTML = '<i class="fas fa-exclamation-triangle"></i> Push no configurado en el servidor';
+        pushPill.innerHTML = '<i class="fas fa-exclamation-triangle"></i> Falta QR_WEBHOOK_SECRET en script QR';
+      } else if (pi.motivo === "no_autorizado") {
+        pushPill.classList.add("warn");
+        pushPill.innerHTML = '<i class="fas fa-exclamation-triangle"></i> QR_WEBHOOK_SECRET no coincide con Tesorería';
       } else {
         pushPill.classList.add("muted");
         pushPill.innerHTML = '<i class="fas fa-exclamation-circle"></i> No se pudo enviar aviso push';
@@ -1197,7 +1200,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   mostrarPantalla("login");
 });
 
-console.log("La Concordia - Seguridad v3.3 cargada");
+console.log("La Concordia - Seguridad v3.4 cargada");
 </script>
 </body>
 </html>
