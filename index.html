@@ -122,8 +122,8 @@ html, body {
 }
 .login-title { font-size: 1.5rem; font-weight: 800; color: var(--primary); margin: 0; }
 .login-subtitle { color: var(--text-muted); font-size: 0.9rem; margin: 4px 0 0; }
-.login-tabs { display: flex; gap: 6px; background: var(--bg); padding: 5px; border-radius: var(--radius-sm); margin-bottom: 20px; }
-.login-tab { flex: 1; background: transparent; border: none; padding: 10px; border-radius: 6px; font-weight: 600; font-size: 0.88rem; color: var(--text-muted); cursor: pointer; transition: var(--transition); }
+.login-tabs { display: flex; gap: 4px; background: var(--bg); padding: 4px; border-radius: var(--radius-sm); margin-bottom: 20px; }
+.login-tab { flex: 1; background: transparent; border: none; padding: 9px 6px; border-radius: 6px; font-weight: 600; font-size: 0.8rem; color: var(--text-muted); cursor: pointer; transition: var(--transition); white-space: nowrap; display: inline-flex; align-items: center; justify-content: center; gap: 4px; }
 .login-tab.active { background: #fff; color: var(--primary); box-shadow: 0 2px 8px rgba(0,0,0,0.08); }
 
 .login-help-btn {
@@ -600,8 +600,9 @@ select.form-control-lc { cursor: pointer; }
       <p class="login-subtitle">Tesorería Vecinal</p>
     </div>
     <div class="login-tabs">
-      <button class="login-tab active" data-tipo="vecino"><i class="fas fa-home me-1"></i> Soy Vecino</button>
-      <button class="login-tab" data-tipo="admin"><i class="fas fa-user-shield me-1"></i> Tesorero</button>
+      <button class="login-tab active" data-tipo="vecino"><i class="fas fa-home"></i> Vecino</button>
+      <button class="login-tab" data-tipo="admin"><i class="fas fa-user-shield"></i> Tesorero</button>
+      <button class="login-tab" data-tipo="seguridad"><i class="fas fa-shield-alt"></i> Seguridad</button>
     </div>
     <form id="formLoginVecino" onsubmit="return false;">
       <div class="mb-3-lc">
@@ -632,9 +633,9 @@ select.form-control-lc { cursor: pointer; }
     <form id="formLoginAdmin" class="d-none-lc" onsubmit="return false;">
       <div class="alert-lc warning"><i class="fas fa-shield-alt"></i><div>Acceso exclusivo del tesorero.</div></div>
       <div class="mb-3-lc">
-        <label class="form-label-lc">Contraseña Maestra</label>
+        <label class="form-label-lc">Contraseña</label>
         <div class="input-wrap">
-          <input type="password" class="form-control-lc" id="loginAdminPassInput" placeholder="Contraseña maestra" autocomplete="current-password" required>
+          <input type="password" class="form-control-lc" id="loginAdminPassInput" placeholder="Contraseña Maestra" autocomplete="current-password" required>
           <button type="button" class="toggle-pass" onclick="togglePassVisibility('loginAdminPassInput', this)"><i class="fas fa-eye"></i></button>
         </div>
       </div>
@@ -645,7 +646,25 @@ select.form-control-lc { cursor: pointer; }
           <span class="recordar-sub">No tendrás que volver a ingresar</span>
         </div>
       </label>
-      <button type="submit" class="btn-lc btn-lc-primary" id="btnLoginAdmin" style="background: var(--primary-dark);"><i class="fas fa-shield-alt"></i> Entrar</button>
+      <button type="submit" class="btn-lc btn-lc-primary" id="btnLoginAdmin" style="background: var(--primary-dark);"><i class="fas fa-sign-in-alt"></i> Iniciar Sesión</button>
+    </form>
+    <form id="formLoginSeguridad" class="d-none-lc" onsubmit="return false;">
+      <div class="alert-lc info"><i class="fas fa-qrcode"></i><div>Acceso exclusivo del personal de caseta.</div></div>
+      <div class="mb-3-lc">
+        <label class="form-label-lc" for="loginSeguridadPassInput">Contraseña</label>
+        <div class="input-wrap">
+          <input type="password" class="form-control-lc" id="loginSeguridadPassInput" placeholder="Contraseña de Seguridad" autocomplete="current-password" required>
+          <button type="button" class="toggle-pass" onclick="togglePassVisibility('loginSeguridadPassInput', this)"><i class="fas fa-eye"></i></button>
+        </div>
+      </div>
+      <label class="recordar-sesion-wrap">
+        <input type="checkbox" id="loginRecordarSeguridad" checked>
+        <div class="recordar-info">
+          <span class="recordar-label">Mantener sesión abierta</span>
+          <span class="recordar-sub">No tendrás que volver a ingresar</span>
+        </div>
+      </label>
+      <button type="submit" class="btn-lc btn-lc-primary" id="btnLoginSeguridad" style="background: linear-gradient(135deg, #1a5490, #0f3a66);"><i class="fas fa-sign-in-alt"></i> Iniciar Sesión</button>
     </form>
   </div>
   <button type="button" class="login-help-btn" onclick="abrirAyudaIframe()">
@@ -1060,7 +1079,7 @@ select.form-control-lc { cursor: pointer; }
         <div class="card-lc-title" style="justify-content: space-between; flex-wrap: wrap; gap: 8px;">
           <span><i class="fas fa-bullhorn"></i> Comunicados a Vecinos</span>
           <div style="display: flex; gap: 6px; flex-wrap: wrap;">
-            <button type="button" class="btn-lc btn-lc-ghost btn-lc-sm" style="width: auto;" onclick="cargarAvisos('ADMIN', true, this)" title="Actualizar avisos"><i class="fas fa-sync-alt"></i></button>
+            <button type="button" class="btn-lc btn-lc-ghost btn-lc-sm" style="width: auto;" onclick="cargarAvisos('ADMIN', true, this)" title="Actualizar avisos"><i class="fas fa-sync-alt"></i>Actualizar</button>
             <button type="button" class="btn-lc btn-lc-primary btn-lc-sm" style="width: auto;" onclick="abrirModalNuevoAviso()"><i class="fas fa-paper-plane"></i> Nuevo Aviso</button>
           </div>
         </div>
@@ -1455,9 +1474,100 @@ function borrarSesionDB(key) {
     } catch (e) { resolve(); }
   });
 }
+const GUARDIA_DB_NAME = "LaConcordiaGuardiaDB";
+const GUARDIA_DB_VERSION = 2;
+const GUARDIA_STORE_SESION = "sesion";
+const GUARDIA_SESSION_KEY = "LaConcordiaGuardiaSesion";
+const GUARDIA_TEMP_KEY = "LaConcordiaGuardiaTempSesion";
+const GUARDIA_HIST_KEY = "GuardiaHistHoy";
+const GUARDIA_DIR_KEY = "GuardiaDirectorio";
+
+function _abrirDBGuardia() {
+  return new Promise((resolve, reject) => {
+    if (!window.indexedDB) return resolve(null);
+    const req = indexedDB.open(GUARDIA_DB_NAME, GUARDIA_DB_VERSION);
+    req.onupgradeneeded = (e) => {
+      const db = e.target.result;
+      if (!db.objectStoreNames.contains(GUARDIA_STORE_SESION)) {
+        db.createObjectStore(GUARDIA_STORE_SESION, { keyPath: "key" });
+      }
+    };
+    req.onsuccess = (e) => resolve(e.target.result);
+    req.onerror = (e) => reject(e.target.error);
+  });
+}
+
+async function _guardarSesionGuardiaDB(sessionToken, registros, directorio) {
+  try {
+    const db = await _abrirDBGuardia();
+    if (!db) return;
+    await new Promise((resolve) => {
+      const tx = db.transaction([GUARDIA_STORE_SESION], "readwrite");
+      const st = tx.objectStore(GUARDIA_STORE_SESION);
+      const ts = Date.now();
+      st.put({ key: GUARDIA_SESSION_KEY, sessionToken, recordar: true, ts });
+      st.put({ key: GUARDIA_HIST_KEY, registros: registros || [], ts });
+      st.put({ key: GUARDIA_DIR_KEY, directorio: directorio || [], ts });
+      tx.oncomplete = () => { db.close(); resolve(); };
+      tx.onerror = () => { db.close(); resolve(); };
+    });
+  } catch (e) {}
+}
+
+function _leerSesionGuardiaDB() {
+  return new Promise((resolve) => {
+    if (!window.indexedDB) return resolve(null);
+    try {
+      const req = indexedDB.open(GUARDIA_DB_NAME);
+      req.onsuccess = (e) => {
+        const db = e.target.result;
+        if (!db.objectStoreNames.contains(GUARDIA_STORE_SESION)) {
+          db.close();
+          return resolve(null);
+        }
+        try {
+          const tx = db.transaction([GUARDIA_STORE_SESION], "readonly");
+          const getReq = tx.objectStore(GUARDIA_STORE_SESION).get(GUARDIA_SESSION_KEY);
+          getReq.onsuccess = () => { db.close(); resolve(getReq.result || null); };
+          getReq.onerror = () => { db.close(); resolve(null); };
+        } catch (err) { db.close(); resolve(null); }
+      };
+      req.onerror = () => resolve(null);
+    } catch (e) { resolve(null); }
+  });
+}
+
+function _borrarSesionGuardiaDB() {
+  try { sessionStorage.removeItem(GUARDIA_TEMP_KEY); } catch (e) {}
+  return new Promise((resolve) => {
+    if (!window.indexedDB) return resolve();
+    try {
+      const req = indexedDB.open(GUARDIA_DB_NAME);
+      req.onsuccess = (e) => {
+        const db = e.target.result;
+        if (!db.objectStoreNames.contains(GUARDIA_STORE_SESION)) {
+          db.close();
+          return resolve();
+        }
+        try {
+          const tx = db.transaction([GUARDIA_STORE_SESION], "readwrite");
+          const st = tx.objectStore(GUARDIA_STORE_SESION);
+          st.delete(GUARDIA_SESSION_KEY);
+          st.delete(GUARDIA_HIST_KEY);
+          st.delete(GUARDIA_DIR_KEY);
+          tx.oncomplete = () => { db.close(); resolve(); };
+          tx.onerror = () => { db.close(); resolve(); };
+        } catch (err) { db.close(); resolve(); }
+      };
+      req.onerror = () => resolve();
+    } catch (e) { resolve(); }
+  });
+}
+
 async function borrarTodasLasSesiones() {
   await borrarSesionDB(SESSION_KEY_VECINO);
   await borrarSesionDB(SESSION_KEY_ADMIN);
+  await _borrarSesionGuardiaDB();
 }
 function cacheGet(key) {
   return new Promise((resolve) => {
@@ -1851,6 +1961,7 @@ document.querySelectorAll(".login-tab").forEach(btn => {
     const tipo = btn.dataset.tipo;
     document.getElementById("formLoginVecino").classList.toggle("d-none-lc", tipo !== "vecino");
     document.getElementById("formLoginAdmin").classList.toggle("d-none-lc", tipo !== "admin");
+    document.getElementById("formLoginSeguridad").classList.toggle("d-none-lc", tipo !== "seguridad");
   });
 });
 
@@ -1865,6 +1976,7 @@ document.getElementById("formLoginVecino").addEventListener("submit", async (e) 
   btn.disabled = true; btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Verificando...';
   try {
     const res = await apiCall({ action: "login", casa, password });
+    await _borrarSesionGuardiaDB();
     state.casa = res.casa; state.sessionToken = res.sessionToken; state.esAdmin = false; _qrState.cargado = false;
     const hoy = new Date().getFullYear();
     state.anioVecino = hoy; state.anioMovVecino = hoy; state.anioMatrizVecino = hoy; state.anioEdoCuentaVecino = hoy;
@@ -1898,6 +2010,7 @@ document.getElementById("formLoginAdmin").addEventListener("submit", async (e) =
   btn.disabled = true; btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Verificando...';
   try {
     const res = await apiCall({ action: "validarAdmin", password });
+    await _borrarSesionGuardiaDB();
     state.esAdmin = true; state.adminToken = res.sessionToken; state.casa = null; state.sessionToken = null;
     document.getElementById("loginAdminPassInput").value = "";
     if (recordar) await guardarSesionDB(SESSION_KEY_ADMIN, { sessionToken: res.sessionToken, recordar: true });
@@ -1908,6 +2021,70 @@ document.getElementById("formLoginAdmin").addEventListener("submit", async (e) =
     mostrarPantalla("admin");
   } catch (err) { Swal.fire("Acceso denegado", err.message, "error"); }
   finally { btn.disabled = false; btn.innerHTML = htmlOrig; }
+});
+
+document.getElementById("formLoginSeguridad").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const password = document.getElementById("loginSeguridadPassInput").value;
+  const recordar = document.getElementById("loginRecordarSeguridad").checked;
+  if (!password) return;
+  const btn = document.getElementById("btnLoginSeguridad");
+  const htmlOrig = btn.innerHTML;
+  btn.disabled = true; btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Verificando...';
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 20000);
+  try {
+    const resp = await fetch(QR_SCRIPT_URL, {
+      method: "POST",
+      body: JSON.stringify({ action: "qrInicializarGuardia", password }),
+      signal: controller.signal,
+      redirect: "follow"
+    });
+    if (!resp.ok) throw new Error("Error HTTP " + resp.status);
+    const txt = await resp.text();
+    if (!txt || txt.trim().startsWith("<")) throw new Error("No se pudo conectar con el servidor de seguridad.");
+    let parsed;
+    try { parsed = JSON.parse(txt); } catch (pe) { throw new Error("Respuesta inválida del servidor."); }
+    if (parsed.status === "error") throw new Error(parsed.message || "Contraseña de seguridad incorrecta.");
+    const res = parsed.data || {};
+    if (!res.sessionToken) throw new Error("No se recibió token de seguridad.");
+
+    await borrarSesionDB(SESSION_KEY_VECINO);
+    await borrarSesionDB(SESSION_KEY_ADMIN);
+    if (recordar) {
+      await _guardarSesionGuardiaDB(res.sessionToken, res.registros || [], res.directorio || []);
+    } else {
+      await _borrarSesionGuardiaDB();
+      try {
+        sessionStorage.setItem(GUARDIA_TEMP_KEY, JSON.stringify({
+          sessionToken: res.sessionToken,
+          registros: res.registros || [],
+          directorio: res.directorio || []
+        }));
+      } catch (se) {}
+    }
+
+    try {
+      if (window.AndroidBridge) {
+        if (typeof window.AndroidBridge.onGuardiaPasswordLogin === "function") {
+          window.AndroidBridge.onGuardiaPasswordLogin();
+        }
+        if (typeof window.AndroidBridge.onSessionActive === "function") {
+          window.AndroidBridge.onSessionActive("GUARDIA", "", String(res.sessionToken), QR_SCRIPT_URL);
+        }
+      }
+    } catch (be) {}
+
+    document.getElementById("loginSeguridadPassInput").value = "";
+    mostrarPantalla("espera");
+    window.location.replace("Seguridad.html?from=app");
+  } catch (err) {
+    const msg = err && err.name === "AbortError" ? "Tiempo de espera agotado." : (err && err.message ? err.message : "Error de acceso");
+    Swal.fire("Acceso denegado", msg, "error");
+    btn.disabled = false; btn.innerHTML = htmlOrig;
+  } finally {
+    clearTimeout(timer);
+  }
 });
 
 function cerrarSesion() {
@@ -1931,6 +2108,7 @@ function cerrarSesion() {
       document.querySelector('.login-tab[data-tipo="vecino"]').classList.add("active");
       document.getElementById("formLoginVecino").classList.remove("d-none-lc");
       document.getElementById("formLoginAdmin").classList.add("d-none-lc");
+      document.getElementById("formLoginSeguridad").classList.add("d-none-lc");
     }
   });
 }
@@ -2065,6 +2243,13 @@ async function intentarAutoLogin() {
       }
     } catch (e) { await borrarSesionDB(SESSION_KEY_VECINO); }
   }
+
+  const sesionGuardia = await _leerSesionGuardiaDB();
+  if (sesionGuardia && sesionGuardia.recordar === true && (sesionGuardia.sessionToken || sesionGuardia.password)) {
+    window.location.replace("Seguridad.html?from=app");
+    return true;
+  }
+
   return false;
 }
 
@@ -4779,7 +4964,7 @@ async function eliminarAvisoAdmin(id) {
   } catch (err) { Swal.fire("Error", err.message, "error"); }
 }
 
-console.log("La Concordia - App v28 cargada");
+console.log("La Concordia - App v29 cargada");
 </script>
 
 </body>
