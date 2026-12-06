@@ -950,7 +950,7 @@ html, body {
         Desarrollador de la APP · Versión 2.2
       </div>
       <div style="margin-top: 18px; position: relative; z-index: 1;">
-        <a href="https://jeancarlozelaya.github.io/Concordia/Privacidad.html" rel="noopener" style="display:inline-flex; align-items:center; gap:8px; background:#ffffff; color:#0f3a66; padding:10px 18px; border-radius:12px; font-size:0.86rem; font-weight:700; text-decoration:none; box-shadow:0 4px 12px rgba(0,0,0,0.15);">
+        <a href="https://jeancarlozelaya.github.io/Concordia/Privacidad.html" rel="noopener" onclick="if (window.parent && window.parent !== window) { window.parent.postMessage({ tipo: 'ayudaNavegandoSubpagina', titulo: 'Política de Privacidad' }, '*'); }" style="display:inline-flex; align-items:center; gap:8px; background:#ffffff; color:#0f3a66; padding:10px 18px; border-radius:12px; font-size:0.86rem; font-weight:700; text-decoration:none; box-shadow:0 4px 12px rgba(0,0,0,0.15);">
           <i class="fas fa-user-shield"></i> Política de Privacidad
         </a>
       </div>
@@ -2297,12 +2297,12 @@ const RECORRIDOS = {
         `
       },
       {
-        titulo: 'Toca "Entrar a Seguridad"',
+        titulo: 'Toca "Iniciar Sesión"',
         explicacion: 'Toca el botón azul para abrir el panel del guardia con el <strong>escáner QR</strong> y el <strong>directorio</strong>. Dentro del panel puedes activar el bloqueo opcional con <strong>huella o PIN</strong> tocando el ícono <i class="fas fa-fingerprint"></i> en la barra superior.',
         mockup: `
           <div class="mockup-caja">
             <div style="background:var(--primary); color:#fff; text-align:center; padding:10px; border-radius:8px; font-weight:800; font-size:0.82rem;" class="boton-pulso">
-              <i class="fas fa-sign-in-alt me-1"></i> Entrar a Seguridad
+              <i class="fas fa-sign-in-alt me-1"></i> Iniciar Sesión
             </div>
           </div>
         `
@@ -3418,6 +3418,10 @@ if (window.parent && window.parent !== window) {
       window.parent.postMessage({ tipo: "cerrarAyudaIframe" }, "*");
     });
   });
+}
+if (window.location.hash === '#acerca') {
+  irPantalla('acerca');
+  try { history.replaceState(null, '', window.location.pathname + window.location.search); } catch (e) {}
 }
 </script>
 
