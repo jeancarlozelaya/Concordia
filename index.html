@@ -764,7 +764,6 @@ select.form-control-lc { cursor: pointer; }
 
     <div class="nav-pills-lc">
       <button class="nav-pill active" data-tab="avisos"><i class="fas fa-bullhorn"></i> Avisos <span class="pill-badge d-none-lc" id="badgeAvisosVecino">0</span></button>
-      <button class="nav-pill" data-tab="meses"><i class="fas fa-calendar-alt"></i> Meses</button>
       <button class="nav-pill" data-tab="historial"><i class="fas fa-history"></i> Mi Historial</button>
       <button class="nav-pill" data-tab="movimientos"><i class="fas fa-exchange-alt"></i> Movimientos</button>
       <button class="nav-pill" data-tab="matriz"><i class="fas fa-table"></i> Matriz de Pago</button>
@@ -773,25 +772,27 @@ select.form-control-lc { cursor: pointer; }
       <button class="nav-pill" data-tab="accesosqr"><i class="fas fa-qrcode"></i> Accesos QR</button>
     </div>
 
-    <div id="vecinoTabMeses" class="vecino-tab d-none-lc">
-      <div class="card-lc">
-        <div class="card-lc-title"><i class="fas fa-calendar-check"></i> Calendario de Pagos</div>
-        <div class="year-nav">
-          <button id="btnAnioAnterior" onclick="cambiarAnioVecino(-1)"><i class="fas fa-chevron-left"></i></button>
-          <div class="year-display" id="vecinoAnioDisplay">2026</div>
-          <button id="btnAnioSiguiente" onclick="cambiarAnioVecino(1)"><i class="fas fa-chevron-right"></i></button>
-        </div>
-        <div class="alert-lc info"><i class="fas fa-info-circle"></i><div>La aportación mensual es de <strong>L. <span id="vecinoAportacionMensual">300</span></strong>. <span id="vecinoMesActualInfo"></span></div></div>
-        <div id="mesesLoaderVecino" class="text-center p-4 d-none-lc"><div class="spinner-border text-primary" role="status"></div></div>
-        <div id="vecinoMesesCompleto" class="meses-grid"></div>
-      </div>
-    </div>
-
     <div id="vecinoTabHistorial" class="vecino-tab d-none-lc">
       <div class="card-lc">
-        <div class="card-lc-title"><i class="fas fa-history"></i> Mi Historial de Aportaciones</div>
-        <div class="alert-lc info"><i class="fas fa-info-circle"></i><div>Solo se muestran tus aportaciones personales.</div></div>
-        <div id="vecinoHistorialCompleto" class="mov-list"></div>
+        <div class="card-lc-title"><i class="fas fa-history"></i> Mi Historial</div>
+        <div class="subtabs">
+          <button class="subtab active" data-subtab="calendario" onclick="cambiarSubtabHistorialVecino('calendario', this)"><i class="fas fa-calendar-check"></i> Calendario de Pagos</button>
+          <button class="subtab" data-subtab="aportaciones" onclick="cambiarSubtabHistorialVecino('aportaciones', this)"><i class="fas fa-list-alt"></i> Mis Aportaciones</button>
+        </div>
+        <div id="vecinoSubtabCalendario">
+          <div class="year-nav">
+            <button id="btnAnioAnterior" onclick="cambiarAnioVecino(-1)"><i class="fas fa-chevron-left"></i></button>
+            <div class="year-display" id="vecinoAnioDisplay">2026</div>
+            <button id="btnAnioSiguiente" onclick="cambiarAnioVecino(1)"><i class="fas fa-chevron-right"></i></button>
+          </div>
+          <div class="alert-lc info"><i class="fas fa-info-circle"></i><div>La aportación mensual es de <strong>L. <span id="vecinoAportacionMensual">300</span></strong>. <span id="vecinoMesActualInfo"></span></div></div>
+          <div id="mesesLoaderVecino" class="text-center p-4 d-none-lc"><div class="spinner-border text-primary" role="status"></div></div>
+          <div id="vecinoMesesCompleto" class="meses-grid"></div>
+        </div>
+        <div id="vecinoSubtabAportaciones" class="d-none-lc">
+          <div class="alert-lc info"><i class="fas fa-info-circle"></i><div>Solo se muestran tus aportaciones personales. Toca cualquier registro para ver el detalle completo.</div></div>
+          <div id="vecinoHistorialCompleto" class="mov-list"></div>
+        </div>
       </div>
     </div>
 
@@ -2323,14 +2324,23 @@ function verDetalleMovimiento(key) {
   });
 }
 
+function cambiarSubtabHistorialVecino(sub, btn) {
+  document.querySelectorAll("#vecinoTabHistorial .subtab").forEach(b => b.classList.remove("active"));
+  const targetBtn = btn || document.querySelector(`#vecinoTabHistorial .subtab[data-subtab="${sub}"]`);
+  if (targetBtn) targetBtn.classList.add("active");
+  const cal = document.getElementById("vecinoSubtabCalendario");
+  const apo = document.getElementById("vecinoSubtabAportaciones");
+  if (cal) cal.classList.toggle("d-none-lc", sub !== "calendario");
+  if (apo) apo.classList.toggle("d-none-lc", sub !== "aportaciones");
+}
+
 document.querySelectorAll("#pantallaVecino .nav-pill").forEach(btn => {
   btn.addEventListener("click", () => {
     document.querySelectorAll("#pantallaVecino .nav-pill").forEach(b => b.classList.remove("active"));
     btn.classList.add("active");
     const tab = btn.dataset.tab;
     document.querySelectorAll("#pantallaVecino .vecino-tab").forEach(t => t.classList.add("d-none-lc"));
-    if (tab === "meses") document.getElementById("vecinoTabMeses").classList.remove("d-none-lc");
-    else if (tab === "historial") document.getElementById("vecinoTabHistorial").classList.remove("d-none-lc");
+    if (tab === "historial") document.getElementById("vecinoTabHistorial").classList.remove("d-none-lc");
     else if (tab === "movimientos") { document.getElementById("vecinoTabMovimientos").classList.remove("d-none-lc"); cargarMovimientosVecino(); }
     else if (tab === "matriz") { document.getElementById("vecinoTabMatriz").classList.remove("d-none-lc"); cargarMatrizVecino(); }
     else if (tab === "estadocuenta") { document.getElementById("vecinoTabEstadoCuenta").classList.remove("d-none-lc"); actualizarNavAnioEdoCuentaVecino(); }
@@ -4604,8 +4614,7 @@ window.__handlePushRouteInApp = function(tipo, avisoId = "") {
 
   let tab = "avisos";
   if (t === "acceso_qr") tab = "accesosqr";
-  else if (t === "pago_aprobado" || t === "pago_rechazado") tab = "historial";
-  else if (t === "recordatorio") tab = "meses";
+  else if (t === "pago_aprobado" || t === "pago_rechazado" || t === "recordatorio") tab = "historial";
   else if (t === "egreso" || t === "interes") tab = "movimientos";
 
   const btn = document.querySelector(`#pantallaVecino .nav-pill[data-tab="${tab}"]`);
@@ -4614,6 +4623,9 @@ window.__handlePushRouteInApp = function(tipo, avisoId = "") {
     const lista = _leerAvisosCacheLocal();
     _renderizarAvisos("VECINO", lista, avisoId);
     _marcarAvisosComoLeidos(lista);
+  } else if (tab === "historial") {
+    const sub = t === "recordatorio" ? "calendario" : "aportaciones";
+    cambiarSubtabHistorialVecino(sub);
   } else if (t === "acceso_qr") {
     setTimeout(() => {
       const hq = document.getElementById("historialQRVecino");
@@ -4767,7 +4779,7 @@ async function eliminarAvisoAdmin(id) {
   } catch (err) { Swal.fire("Error", err.message, "error"); }
 }
 
-console.log("La Concordia - App v27 cargada");
+console.log("La Concordia - App v28 cargada");
 </script>
 
 </body>
