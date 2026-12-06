@@ -753,6 +753,7 @@ select.form-control-lc { cursor: pointer; }
       <button class="nav-pill" data-tab="estadocuenta"><i class="fas fa-file-invoice"></i> Estado de Cuenta</button>
       <button class="nav-pill" data-tab="datosdeposito"><i class="fas fa-university"></i> Datos de Depósito</button>
       <button class="nav-pill" data-tab="accesosqr"><i class="fas fa-qrcode"></i> Accesos QR</button>
+      <button class="nav-pill" data-tab="avisos"><i class="fas fa-bullhorn"></i> Avisos</button>
     </div>
 
     <div id="vecinoTabMeses" class="vecino-tab">
@@ -842,9 +843,9 @@ select.form-control-lc { cursor: pointer; }
         <div class="card-lc-title"><i class="fas fa-university"></i> Datos para Depósito</div>
         <div class="alert-lc info"><i class="fas fa-info-circle"></i><div>Usa estos datos para hacer tu transferencia o depósito. Después, sube tu comprobante con el botón verde <strong>+</strong>.</div></div>
         <div class="datos-deposito-card">
-          <div class="dato-item banco"><div class="dato-info"><div class="dato-label">Banco</div><div class="dato-value">BAC Credomatic</div></div></div>
-          <div class="dato-item"><div class="dato-info"><div class="dato-label">Número de Cuenta</div><div class="dato-value" style="font-family: monospace; letter-spacing: 1px;">792815300</div></div><button class="btn-copiar" onclick="copiarAlPortapapeles('792815300')"><i class="fas fa-copy"></i> Copiar</button></div>
-          <div class="dato-item"><div class="dato-info"><div class="dato-label">Nombre del Titular</div><div class="dato-value" style="font-size: 1rem;">Jorge Jeancarlo Xavier Romero Zelaya</div></div></div>
+          <div class="dato-item banco"><div class="dato-info"><div class="dato-label">Banco</div><div class="dato-value" id="depBancoNombre">BAC Credomatic</div></div></div>
+          <div class="dato-item"><div class="dato-info"><div class="dato-label">Número de Cuenta</div><div class="dato-value" id="depBancoCuenta" style="font-family: monospace; letter-spacing: 1px;">792815300</div></div><button class="btn-copiar" onclick="copiarAlPortapapeles(document.getElementById('depBancoCuenta').textContent.trim())"><i class="fas fa-copy"></i> Copiar</button></div>
+          <div class="dato-item"><div class="dato-info"><div class="dato-label">Nombre del Titular</div><div class="dato-value" id="depBancoTitular" style="font-size: 1rem;">Jorge Jeancarlo Xavier Romero Zelaya</div></div></div>
         </div>
       </div>
     </div>
@@ -881,6 +882,13 @@ select.form-control-lc { cursor: pointer; }
         <div id="historialQRVecino" class="mov-list"></div>
       </div>
     </div>
+
+    <div id="vecinoTabAvisos" class="vecino-tab d-none-lc">
+      <div class="card-lc">
+        <div class="card-lc-title"><i class="fas fa-bullhorn"></i> Avisos de la Colonia</div>
+        <div id="vecinoListaAvisos" class="mov-list"></div>
+      </div>
+    </div>
   </div>
   <button class="fab" onclick="abrirModalAportacionVecino()" title="Nueva Aportación"><i class="fas fa-plus"></i></button>
 </div>
@@ -909,6 +917,7 @@ select.form-control-lc { cursor: pointer; }
       <button class="nav-pill" data-tab="movimientos"><i class="fas fa-list"></i> Movimientos</button>
       <button class="nav-pill" data-tab="egresos"><i class="fas fa-money-bill-wave"></i> Egresos e Intereses</button>
       <button class="nav-pill" data-tab="estadocuenta"><i class="fas fa-file-invoice"></i> Estado de Cuenta</button>
+      <button class="nav-pill" data-tab="avisos"><i class="fas fa-bullhorn"></i> Avisos</button>
     </div>
 
     <div id="adminTabPendientes" class="admin-tab">
@@ -1022,6 +1031,16 @@ select.form-control-lc { cursor: pointer; }
           <button class="btn-lc btn-lc-success" style="width: auto; flex: 1; min-width: 140px;" onclick="descargarEstadoCuentaAdmin()"><i class="fas fa-download"></i> Descargar PDF</button>
         </div>
         <div id="edoCuentaAdminPreview"></div>
+      </div>
+    </div>
+
+    <div id="adminTabAvisos" class="admin-tab d-none-lc">
+      <div class="card-lc">
+        <div class="card-lc-title" style="justify-content: space-between;">
+          <span><i class="fas fa-bullhorn"></i> Comunicados a Vecinos</span>
+          <button class="btn-lc btn-lc-primary btn-lc-sm" style="width: auto;" onclick="abrirModalNuevoAviso()"><i class="fas fa-paper-plane"></i> Nuevo Aviso</button>
+        </div>
+        <div id="adminListaAvisos" class="mov-list"></div>
       </div>
     </div>
   </div>
@@ -1139,7 +1158,7 @@ select.form-control-lc { cursor: pointer; }
       <div class="modal-header" style="background: var(--danger);"><h5 class="modal-title"><i class="fas fa-minus-circle me-2"></i>Registrar Egreso</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
       <div class="modal-body">
         <div class="mb-3-lc"><label class="form-label-lc">Fecha</label><input type="date" class="form-control-lc" id="egresoFecha" required></div>
-        <div class="mb-3-lc"><label class="form-label-lc">Monto (L.)</label><input type="number" class="form-control-lc" id="egresoMonto" placeholder="500" min="1" step="1" inputmode="numeric" required></div>
+        <div class="mb-3-lc"><label class="form-label-lc">Monto (L.)</label><input type="number" class="form-control-lc" id="egresoMonto" placeholder="500.00" min="0.01" step="0.01" inputmode="decimal" required></div>
         <div class="mb-3-lc"><label class="form-label-lc">Observación *</label><textarea class="form-control-lc" id="egresoObservacion" rows="3" placeholder="Ej: Pago de vigilancia" required></textarea></div>
         <div class="mb-3-lc">
           <label class="form-label-lc">Comprobante (opcional)</label>
@@ -1258,7 +1277,7 @@ select.form-control-lc { cursor: pointer; }
 
 <script>
 // =========================================================================
-// LA CONCORDIA - APP v24
+// LA CONCORDIA - APP v25
 // =========================================================================
 const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbwQq19GnrfWRDOkyKUTfqLO1gXfOY4bPWPOC8LgT4XPNl9yxVO0kFNKhf14iG-PygYt/exec";
 const QR_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbx4ubK8_AcfGmYEoYoFwIW9z8OLsT-y_RZFMZ52VMZawTTaUYR2mQiwv0H9qbNfVyM2Ag/exec";
@@ -1278,7 +1297,7 @@ let _versionLocal = "0";
 const state = {
   casa: null, sessionToken: null, esAdmin: false, adminToken: null,
   datosVecino: null,
-  datosAdmin: { casas: [], pendientes: [], movimientos: [] },
+  datosAdmin: { casas: [], pendientes: [], movimientos: [], config: { aportacionMensual: 300 } },
   filtroMovAdmin: "",
   debounceTimer: null,
   anioVecino: new Date().getFullYear(),
@@ -1441,7 +1460,13 @@ function limpiarBackdropsHuerfanos() {
   document.body.style.overflow = "";
   document.body.style.paddingRight = "";
 }
-function formatearLempiras(num) { return (Number(num) || 0).toLocaleString("es-HN"); }
+function formatearLempiras(num) {
+  const n = Number(num) || 0;
+  return n.toLocaleString("es-HN", {
+    minimumFractionDigits: Number.isInteger(n) ? 0 : 2,
+    maximumFractionDigits: 2
+  });
+}
 function formatearFechaDDMMYYYY(fechaStr) {
   if (!fechaStr) return "-";
   if (fechaStr instanceof Date) return `${String(fechaStr.getDate()).padStart(2,"0")}/${String(fechaStr.getMonth()+1).padStart(2,"0")}/${fechaStr.getFullYear()}`;
@@ -1819,7 +1844,7 @@ function cerrarSesion() {
       await borrarTodasLasSesiones();
       if (state.casa) await borrarSesionDB("qr_residente_" + state.casa);
       state.casa = null; state.sessionToken = null; state.esAdmin = false; state.adminToken = null;
-      state.datosVecino = null; state.datosAdmin = { casas: [], pendientes: [], movimientos: [] };
+      state.datosVecino = null; state.datosAdmin = { casas: [], pendientes: [], movimientos: [], config: { aportacionMensual: 300 } };
       state.perfilCompletadoEnSesion = false;
       _qrState.cargado = false; _qrState.miResidente = null; _qrState.visitantes = []; _qrState.historial = [];
       toggleResumenFinanciero("vecino", false);
@@ -1877,6 +1902,7 @@ async function intentarAutoLogin() {
         if (cacheCasas && cacheMovs && cacheCasas.version === cacheMovs.version) {
           _versionLocal = cacheCasas.version;
           state.datosAdmin.casas = cacheCasas.datos.casas || [];
+          state.datosAdmin.config = cacheCasas.datos.config || { aportacionMensual: 300 };
           state.datosAdmin.movimientos = cacheMovs.datos.movimientos || [];
           renderCasasAdmin(); renderMovimientosAdmin(); renderEgresosAdmin(); renderInteresesAdmin();
           actualizarStatsAdmin(); actualizarNavAnioEdoCuenta(); actualizarNavAnioMatriz();
@@ -2076,6 +2102,11 @@ function renderVecino() {
   document.getElementById("vecinoSaldoCasa").textContent = d.casa;
   document.getElementById("vecinoSaldo").textContent = formatearLempiras(d.saldoAportado);
   document.getElementById("vecinoAportacionMensual").textContent = formatearLempiras(d.config.aportacionMensual);
+  if (d.config) {
+    if (d.config.bancoNombre) document.getElementById("depBancoNombre").textContent = d.config.bancoNombre;
+    if (d.config.bancoCuenta) document.getElementById("depBancoCuenta").textContent = d.config.bancoCuenta;
+    if (d.config.bancoTitular) document.getElementById("depBancoTitular").textContent = d.config.bancoTitular;
+  }
   const mesActual = new Date().getMonth() + 1;
   const mesActualStr = `${new Date().getFullYear()}-${String(mesActual).padStart(2, "0")}`;
   const mesActualObj = (d.mesesDelAnioActual || []).find(m => m.mes === mesActualStr);
@@ -2153,7 +2184,11 @@ function renderHistorialCompleto() {
   container.innerHTML = movs.map(movTemplate).join("");
 }
 
+window.__movsMap = window.__movsMap || {};
+
 function movTemplate(m) {
+  const key = String(m.id || ("m_" + Math.random().toString(36).slice(2, 9)));
+  window.__movsMap[key] = m;
   let iconClass = "aportacion", icon = "fa-arrow-down";
   if (m.tipo === "Egreso") { iconClass = "egreso"; icon = "fa-arrow-up"; }
   else if (m.tipo === "Interes") { iconClass = "interes"; icon = "fa-piggy-bank"; }
@@ -2165,10 +2200,41 @@ function movTemplate(m) {
   const montoClase = esInteres ? "interes" : (esIngreso ? "ingreso" : "egreso");
   const badgeClass = m.estado === "Aprobado" ? "aprobado" : m.estado === "Pendiente" ? "pendiente" : m.estado === "Rechazado" ? "rechazado" : "";
   const btnComp = m.comprobanteUrl
-    ? `<button class="btn-lc btn-lc-ghost btn-lc-sm" style="padding:4px 10px; font-size:0.74rem;" onclick="verComprobante('${escapeHtml(m.comprobanteUrl)}')"><i class="fas fa-receipt"></i> Ver Recibo</button>`
+    ? `<button class="btn-lc btn-lc-ghost btn-lc-sm" style="padding:4px 10px; font-size:0.74rem;" onclick="event.stopPropagation(); verComprobante('${escapeHtml(m.comprobanteUrl)}')"><i class="fas fa-receipt"></i> Ver Recibo</button>`
     : "";
-  const titulo = esInteres ? "Interés" : (esIngreso ? `Aportación${m.casa ? ' · Casa ' + m.casa : ''}` : "Egreso");
-  return `<div class="mov-item"><div class="mov-icon ${iconClass}"><i class="fas ${icon}"></i></div><div class="mov-body"><div class="mov-title">${titulo} ${m.mes ? `· ${nombreMes(m.mes)}` : ""} ${m.estado ? `<span class="badge-estado ${badgeClass}">${m.estado}</span>` : ""}</div><div class="mov-meta"><span><i class="far fa-calendar"></i> ${formatearFechaDDMMYYYY(m.fechaDeposito)}</span>${m.observacion ? `<span><i class="fas fa-comment"></i> ${escapeHtml(m.observacion).substring(0, 40)}${m.observacion.length > 40 ? "..." : ""}</span>` : ""}</div></div><div style="display: flex; flex-direction: column; align-items: flex-end; gap: 6px;"><div class="mov-monto ${montoClase}">${montoSigno} L. ${formatearLempiras(m.monto)}</div>${btnComp}</div></div>`;
+  const obsTexto = String(m.observacion || "").trim();
+  const obsCortada = obsTexto.length > 40;
+  const titulo = esInteres ? "Interés" : (esIngreso ? `Aportación${m.casa ? " · Casa " + escapeHtml(m.casa) : ""}` : "Egreso");
+  return `<div class="mov-item" style="cursor:pointer;" onclick="verDetalleMovimiento('${escapeHtml(key)}')"><div class="mov-icon ${iconClass}"><i class="fas ${icon}"></i></div><div class="mov-body"><div class="mov-title">${titulo} ${m.mes ? `· ${nombreMes(m.mes)}` : ""} ${m.estado ? `<span class="badge-estado ${badgeClass}">${escapeHtml(m.estado)}</span>` : ""}</div><div class="mov-meta"><span><i class="far fa-calendar"></i> ${formatearFechaDDMMYYYY(m.fechaDeposito)}</span>${obsTexto ? `<span><i class="fas fa-comment"></i> ${escapeHtml(obsTexto.slice(0, 40))}${obsCortada ? '… <strong style="color:var(--primary);">Ver más</strong>' : ""}</span>` : ""}</div></div><div style="display: flex; flex-direction: column; align-items: flex-end; gap: 6px;"><div class="mov-monto ${montoClase}">${montoSigno} L. ${formatearLempiras(m.monto)}</div>${btnComp}</div></div>`;
+}
+
+function verDetalleMovimiento(key) {
+  const m = (window.__movsMap || {})[key];
+  if (!m) return;
+  const esIngreso = m.tipo === "Aportacion";
+  const esInteres = m.tipo === "Interes";
+  const titulo = esInteres ? "Interés bancario" : (esIngreso ? `Aportación${m.casa ? " · Casa " + m.casa : ""}` : "Egreso de la colonia");
+  const obsHtml = m.observacion
+    ? `<div style="margin-top:12px; padding:12px; background:${m.estado === "Rechazado" ? "#fdecea" : "#f4f8fc"}; border-left:4px solid ${m.estado === "Rechazado" ? "#e74c3c" : "#1a5490"}; border-radius:8px; text-align:left; font-size:0.9rem; line-height:1.45; white-space:pre-wrap;"><strong>${m.estado === "Rechazado" ? "Motivo de rechazo:" : "Observación:"}</strong><br>${escapeHtml(m.observacion)}</div>`
+    : `<div style="margin-top:10px; color:#7f8c8d; font-size:0.85rem;">Sin observaciones registradas.</div>`;
+  Swal.fire({
+    title: escapeHtml(titulo),
+    html: `
+      <div style="text-align:left; font-size:0.9rem; line-height:1.7;">
+        <div><strong>Monto:</strong> L. ${formatearLempiras(m.monto)}</div>
+        ${m.mes ? `<div><strong>Mes:</strong> ${escapeHtml(nombreMes(m.mes))}</div>` : ""}
+        <div><strong>Fecha:</strong> ${escapeHtml(formatearFechaDDMMYYYY(m.fechaDeposito))}</div>
+        ${m.estado ? `<div><strong>Estado:</strong> ${escapeHtml(m.estado)}</div>` : ""}
+      </div>
+      ${obsHtml}
+    `,
+    showCancelButton: !!m.comprobanteUrl,
+    cancelButtonText: "Ver recibo",
+    confirmButtonText: "Cerrar",
+    confirmButtonColor: "#1a5490"
+  }).then(r => {
+    if (r.dismiss === Swal.DismissReason.cancel && m.comprobanteUrl) verComprobante(m.comprobanteUrl);
+  });
 }
 
 document.querySelectorAll("#pantallaVecino .nav-pill").forEach(btn => {
@@ -2184,6 +2250,7 @@ document.querySelectorAll("#pantallaVecino .nav-pill").forEach(btn => {
     else if (tab === "estadocuenta") { document.getElementById("vecinoTabEstadoCuenta").classList.remove("d-none-lc"); actualizarNavAnioEdoCuentaVecino(); }
     else if (tab === "datosdeposito") document.getElementById("vecinoTabDatosDeposito").classList.remove("d-none-lc");
     else if (tab === "accesosqr") { document.getElementById("vecinoTabAccesosQR").classList.remove("d-none-lc"); cargarAccesosQR(); }
+    else if (tab === "avisos") { document.getElementById("vecinoTabAvisos").classList.remove("d-none-lc"); cargarAvisos("VECINO"); }
   });
 });
 
@@ -2384,7 +2451,8 @@ function _poblarMesesSelect(selectEl) {
 function _poblarAniosSelect(selectEl) {
   selectEl.innerHTML = "";
   const anioActual = new Date().getFullYear();
-  for (let y = anioActual - 1; y <= anioActual + 2; y++) {
+  const inicio = Math.max(ANIO_MINIMO, anioActual - 1);
+  for (let y = inicio; y <= anioActual + 2; y++) {
     const opt = document.createElement("option");
     opt.value = String(y); opt.textContent = String(y); selectEl.appendChild(opt);
   }
@@ -2434,7 +2502,7 @@ function abrirModalAportacionAdmin() {
   document.getElementById("aportacionMes").value = String(hoy.getMonth() + 1).padStart(2, "0");
   document.getElementById("aportacionCantidadMeses").value = "1";
   document.getElementById("aportacionFecha").value = fechaHoyInput();
-  document.getElementById("aportacionMonto").value = 300;
+  document.getElementById("aportacionMonto").value = (state.datosAdmin.config && state.datosAdmin.config.aportacionMensual) || 300;
   document.getElementById("aportacionObservacion").value = "";
   document.getElementById("rangoPreview").style.display = "none";
   resetComprobanteAportacion();
@@ -2856,6 +2924,7 @@ async function cargarVistaAdmin(forzar = false) {
       const cMovs = await cacheGet("admin_movs");
       if (cCasas && cMovs && cCasas.version === _versionLocal && cMovs.version === _versionLocal) {
         state.datosAdmin.casas = cCasas.datos.casas || [];
+        state.datosAdmin.config = cCasas.datos.config || { aportacionMensual: 300 };
         state.datosAdmin.movimientos = cMovs.datos.movimientos || [];
         renderCasasAdmin(); renderMovimientosAdmin(); renderEgresosAdmin(); renderInteresesAdmin();
         actualizarStatsAdmin(); actualizarNavAnioEdoCuenta(); actualizarNavAnioMatriz();
@@ -2866,9 +2935,10 @@ async function cargarVistaAdmin(forzar = false) {
     const todo = await apiCall({ action: "adminObtenerTodo", sessionToken: state.adminToken });
     if (todo.dataVersion) _versionLocal = String(todo.dataVersion);
     state.datosAdmin.casas = todo.casas || [];
+    state.datosAdmin.config = todo.config || { aportacionMensual: 300 };
     state.datosAdmin.movimientos = todo.movimientos || [];
     await Promise.all([
-      cacheSet("admin_casas", { casas: state.datosAdmin.casas }, _versionLocal),
+      cacheSet("admin_casas", { casas: state.datosAdmin.casas, config: state.datosAdmin.config }, _versionLocal),
       cacheSet("admin_movs", { movimientos: state.datosAdmin.movimientos }, _versionLocal)
     ]);
 
@@ -2915,6 +2985,7 @@ document.querySelectorAll("#pantallaAdmin .nav-pill").forEach(btn => {
     else if (tab === "movimientos") document.getElementById("adminTabMovimientos").classList.remove("d-none-lc");
     else if (tab === "egresos") { document.getElementById("adminTabEgresos").classList.remove("d-none-lc"); renderEgresosAdmin(); renderInteresesAdmin(); }
     else if (tab === "estadocuenta") document.getElementById("adminTabEstadoCuenta").classList.remove("d-none-lc");
+    else if (tab === "avisos") { document.getElementById("adminTabAvisos").classList.remove("d-none-lc"); cargarAvisos("ADMIN"); }
   });
 });
 
@@ -3160,7 +3231,7 @@ document.getElementById("modalEgreso").addEventListener("hidden.bs.modal", () =>
 async function guardarEgreso() {
   if (state.procesando.egreso) return;
   const fecha = document.getElementById("egresoFecha").value;
-  const monto = parseInt(document.getElementById("egresoMonto").value, 10);
+  const monto = Math.round((parseFloat(document.getElementById("egresoMonto").value) || 0) * 100) / 100;
   const obs = document.getElementById("egresoObservacion").value.trim();
   if (!fecha) return Swal.fire("Falta fecha", "Indica la fecha.", "warning");
   if (!monto || monto <= 0) return Swal.fire("Monto inválido", "Debe ser > 0.", "warning");
@@ -4122,7 +4193,101 @@ const swalObserver = new MutationObserver(() => {
 });
 swalObserver.observe(document.body, { childList: true, subtree: true });
 
-console.log("La Concordia - App v24 cargada");
+// =========================================================================
+// COMUNICADOS / AVISOS DE LA COLONIA
+// =========================================================================
+async function cargarAvisos(rol) {
+  const contId = rol === "ADMIN" ? "adminListaAvisos" : "vecinoListaAvisos";
+  const cont = document.getElementById(contId);
+  if (!cont) return;
+  cont.innerHTML = `<div class="text-center p-4"><div class="spinner-border text-primary" role="status"></div></div>`;
+  try {
+    const payload = rol === "ADMIN"
+      ? { action: "listarAvisos", rol: "ADMIN", sessionToken: state.adminToken }
+      : { action: "listarAvisos", rol: "VECINO", casa: state.casa, sessionToken: state.sessionToken };
+    const res = await apiCall(payload);
+    const lista = res.avisos || [];
+    if (lista.length === 0) {
+      cont.innerHTML = `<div class="empty-state"><i class="fas fa-bullhorn"></i><p>No hay avisos publicados aún.</p></div>`;
+      return;
+    }
+    cont.innerHTML = lista.map(a => {
+      const color = a.prioridad === "urgente" ? "#e74c3c" : (a.prioridad === "importante" ? "#f39c12" : "#1a5490");
+      const etiq = a.prioridad === "urgente" ? "Urgente" : (a.prioridad === "importante" ? "Importante" : "Aviso");
+      const btnDel = rol === "ADMIN"
+        ? `<button class="btn-lc btn-lc-ghost btn-lc-sm" style="color:#e74c3c; padding:4px 8px;" onclick="eliminarAvisoAdmin('${escapeHtml(a.id)}')" title="Eliminar"><i class="fas fa-trash"></i></button>`
+        : "";
+      return `
+        <div class="mov-item" style="border-left:4px solid ${color}; align-items:flex-start;">
+          <div class="mov-body">
+            <div class="mov-title" style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+              <span style="background:${color}; color:#fff; font-size:0.68rem; font-weight:800; padding:2px 8px; border-radius:999px; text-transform:uppercase;">${etiq}</span>
+              <span>${escapeHtml(a.titulo)}</span>
+            </div>
+            <div style="font-size:0.88rem; color:#2c3e50; margin:6px 0; white-space:pre-wrap; line-height:1.45;">${escapeHtml(a.mensaje)}</div>
+            <div class="mov-meta"><span><i class="far fa-clock"></i> ${escapeHtml(a.fechaLegible)}</span></div>
+          </div>
+          ${btnDel}
+        </div>`;
+    }).join("");
+  } catch (err) {
+    cont.innerHTML = `<div class="empty-state"><p>${escapeHtml(err.message)}</p></div>`;
+  }
+}
+
+async function abrirModalNuevoAviso() {
+  const { value: form } = await Swal.fire({
+    title: "Nuevo Comunicado",
+    html: `
+      <input id="swalAvisoTitulo" class="swal2-input" placeholder="Título (ej: Corte de agua)" maxlength="120" style="width:90%; margin:6px auto;">
+      <select id="swalAvisoPrioridad" class="swal2-input" style="width:90%; margin:6px auto;">
+        <option value="normal">📌 Normal</option>
+        <option value="importante">📢 Importante</option>
+        <option value="urgente">🚨 Urgente</option>
+      </select>
+      <textarea id="swalAvisoMensaje" class="swal2-textarea" placeholder="Escribe el mensaje para todos los vecinos..." maxlength="800" style="width:90%; margin:6px auto;"></textarea>
+      <label style="display:flex; align-items:center; justify-content:center; gap:8px; font-size:0.88rem; margin-top:8px;">
+        <input type="checkbox" id="swalAvisoPush" checked> Enviar notificación push a todos los vecinos
+      </label>
+    `,
+    showCancelButton: true,
+    confirmButtonText: "Publicar",
+    cancelButtonText: "Cancelar",
+    confirmButtonColor: "#1a5490",
+    preConfirm: () => {
+      const titulo = document.getElementById("swalAvisoTitulo").value.trim();
+      const mensaje = document.getElementById("swalAvisoMensaje").value.trim();
+      const prioridad = document.getElementById("swalAvisoPrioridad").value;
+      const enviarPush = document.getElementById("swalAvisoPush").checked;
+      if (!titulo || !mensaje) { Swal.showValidationMessage("Completa el título y el mensaje."); return false; }
+      return { titulo, mensaje, prioridad, enviarPush };
+    }
+  });
+  if (!form) return;
+  try {
+    const res = await apiCall({ action: "adminPublicarAviso", sessionToken: state.adminToken, ...form });
+    Swal.fire("¡Publicado!", form.enviarPush ? `Aviso enviado a ${res.pushEnviados || 0} dispositivo(s).` : "Aviso guardado sin push.", "success");
+    cargarAvisos("ADMIN");
+  } catch (err) { Swal.fire("Error", err.message, "error"); }
+}
+
+async function eliminarAvisoAdmin(id) {
+  const r = await Swal.fire({
+    title: "¿Eliminar aviso?",
+    icon: "warning",
+    showCancelButton: true,
+    confirmButtonText: "Sí, eliminar",
+    cancelButtonText: "Cancelar",
+    confirmButtonColor: "#e74c3c"
+  });
+  if (!r.isConfirmed) return;
+  try {
+    await apiCall({ action: "adminEliminarAviso", sessionToken: state.adminToken, avisoId: id });
+    cargarAvisos("ADMIN");
+  } catch (err) { Swal.fire("Error", err.message, "error"); }
+}
+
+console.log("La Concordia - App v25 cargada");
 </script>
 
 </body>
