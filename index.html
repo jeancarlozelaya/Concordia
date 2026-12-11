@@ -4,9 +4,9 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>La Concordia - Tesorería Vecinal</title>
-<link rel="icon" type="image/png" href="/icono.png">
-<link rel="apple-touch-icon" href="/icono.png">
-<link rel="preload" as="image" href="/icono.png">
+<link rel="icon" type="image/png" href="icono.png">
+<link rel="apple-touch-icon" href="icono.png">
+<link rel="preload" as="image" href="icono.png">
 
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
@@ -584,7 +584,7 @@ select.form-control-lc { cursor: pointer; }
 <body>
 
 <div id="pantallaEspera">
-  <div class="espera-logo"><img src="/icono.png" alt="La Concordia"></div>
+  <div class="espera-logo"><img src="icono.png" alt="La Concordia"></div>
   <h1 class="espera-titulo">La Concordia</h1>
   <p class="espera-sub">Cargando...</p>
 </div>
@@ -601,7 +601,7 @@ select.form-control-lc { cursor: pointer; }
 <div id="pantallaLogin" class="login-wrapper d-none-lc">
   <div class="login-card">
     <div class="login-logo">
-      <img src="/icono.png" alt="La Concordia" class="app-logo-login">
+      <img src="icono.png" alt="La Concordia" class="app-logo-login">
       <h1 class="login-title">La Concordia</h1>
       <p class="login-subtitle">Tesorería Vecinal</p>
     </div>
@@ -761,7 +761,7 @@ select.form-control-lc { cursor: pointer; }
 <div id="pantallaVecino" class="d-none-lc">
   <div class="header">
     <div class="header-brand">
-      <img src="/icono.png" alt="La Concordia" class="app-logo-header">
+      <img src="icono.png" alt="La Concordia" class="app-logo-header">
       <div class="header-brand-text">
         <div class="header-brand-title">La Concordia</div>
         <div class="header-brand-subtitle" id="vecinoHeaderCasa">Casa -</div>
@@ -947,7 +947,7 @@ select.form-control-lc { cursor: pointer; }
 <div id="pantallaAdmin" class="d-none-lc">
   <div class="header">
     <div class="header-brand">
-      <img src="/icono.png" alt="La Concordia" class="app-logo-header">
+      <img src="icono.png" alt="La Concordia" class="app-logo-header">
       <div class="header-brand-text">
         <div class="header-brand-title">La Concordia · Admin</div>
         <div class="header-brand-subtitle">Panel del Tesorero</div>
@@ -2129,6 +2129,7 @@ document.getElementById("formLoginVecino").addEventListener("submit", async (e) 
     await cargarVistaVecino();
     mostrarPantalla("vecino");
     _activarRealtimeVecino(res.casa, state.mirrorKeys);
+    _precargarMirrorQrVecino();
   } catch (err) { Swal.fire("Error de acceso", err.message, "error"); }
   finally { btn.disabled = false; btn.innerHTML = htmlOrig; }
 });
@@ -2405,6 +2406,7 @@ async function intentarAutoLogin() {
         if (mKeys && mKeys.colonia && mKeys.casa && await _cargarDesdeMirrorVecino(false)) {
           mostrarPantalla("vecino");
           _activarRealtimeVecino(state.casa, mKeys);
+          _precargarMirrorQrVecino();
           apiCall({ action: "validarSesion", casa: state.casa, sessionToken: token }).then(async (res) => {
             if (res && res.mirrorKeys && JSON.stringify(res.mirrorKeys) !== JSON.stringify(state.mirrorKeys)) {
               state.mirrorKeys = res.mirrorKeys;
@@ -2433,6 +2435,7 @@ async function intentarAutoLogin() {
           state.datosVecino = cacheDatos.datos; state.perfilCompletadoEnSesion = true;
           renderVecino(); mostrarPantalla("vecino");
           _activarRealtimeVecino(state.casa, state.mirrorKeys);
+          _precargarMirrorQrVecino();
 
           apiCall({ action: "validarSesion", casa: state.casa, sessionToken: token }).then(async (res) => {
             if (res && res.mirrorKeys) {
@@ -2476,6 +2479,7 @@ async function intentarAutoLogin() {
         state.perfilCompletadoEnSesion = true;
         await cargarVistaVecino(true); mostrarPantalla("vecino");
         _activarRealtimeVecino(state.casa, state.mirrorKeys);
+        _precargarMirrorQrVecino();
         return true;
       }
     } catch (e) { await borrarSesionDB(SESSION_KEY_VECINO); }
@@ -2568,6 +2572,7 @@ async function finalizarCompletarPerfil() {
   state.perfilCompletadoEnSesion = true; mostrarPantalla("vecino");
   await cargarVistaVecino(true);
   _activarRealtimeVecino(state.casa, state.mirrorKeys);
+  _precargarMirrorQrVecino();
   Swal.fire({ icon: "success", title: "¡Todo listo!", text: "Ya puedes usar la app.", timer: 1800, showConfirmButton: false });
 }
 
@@ -2652,7 +2657,7 @@ async function _aplicarMirrorVecino(colSnap, casSnap) {
     renderMatrizGenerica("matrizVecinoContenedor", col.matrizActual);
   }
   const tabMov = document.getElementById("vecinoTabMovimientos");
-  if (versionCambio && tabMov && !tabMov.classList.contains("d-none-lc")) {
+  if (tabMov && !tabMov.classList.contains("d-none-lc") && (versionCambio || (col.movimientosAnioActual && Number(state.anioMovVecino) === Number(col.movimientosAnioActual.anio)))) {
     cargarMovimientosVecino();
   }
   return true;
@@ -2872,20 +2877,32 @@ document.querySelectorAll("#pantallaVecino .nav-pill").forEach(btn => {
 
 async function cargarMovimientosVecino() {
   const container = document.getElementById("vecinoMovimientosLista");
-  container.innerHTML = `<div class="text-center p-4"><div class="spinner-border text-primary" role="status"></div></div>`;
   actualizarNavAnioMovVecino();
+  const st = state.subtabMovVecino;
+  const filtrarMovs = (lista) => {
+    let movs = Array.isArray(lista) ? lista : [];
+    if (st === "aportaciones") movs = movs.filter(m => m.tipo === "Aportacion");
+    else if (st === "egresos") movs = movs.filter(m => m.tipo === "Egreso");
+    else if (st === "intereses") movs = movs.filter(m => m.tipo === "Interes");
+    if (movs.length === 0) {
+      container.innerHTML = `<div class="empty-state"><i class="fas fa-inbox"></i><p>Sin movimientos.</p></div>`;
+      return;
+    }
+    container.innerHTML = movs.map(movTemplate).join("");
+  };
+
+  if (_mirrorColoniaData && _mirrorColoniaData.movimientosAnioActual && Number(state.anioMovVecino) === Number(_mirrorColoniaData.movimientosAnioActual.anio)) {
+    filtrarMovs(_mirrorColoniaData.movimientosAnioActual.movimientos);
+    return;
+  }
+
+  container.innerHTML = `<div class="text-center p-4"><div class="spinner-border text-primary" role="status"></div></div>`;
   try {
     const res = await apiCallCached({
       payload: { action: "vecinoObtenerMovimientosAnio", casa: state.casa, sessionToken: state.sessionToken, anio: state.anioMovVecino },
       cacheKey: "vecino_movs_" + state.casa + "_" + state.anioMovVecino
     });
-    let movs = res.movimientos || [];
-    const st = state.subtabMovVecino;
-    if (st === "aportaciones") movs = movs.filter(m => m.tipo === "Aportacion");
-    else if (st === "egresos") movs = movs.filter(m => m.tipo === "Egreso");
-    else if (st === "intereses") movs = movs.filter(m => m.tipo === "Interes");
-    if (movs.length === 0) { container.innerHTML = `<div class="empty-state"><i class="fas fa-inbox"></i><p>Sin movimientos.</p></div>`; return; }
-    container.innerHTML = movs.map(movTemplate).join("");
+    filtrarMovs(res.movimientos);
   } catch (err) { container.innerHTML = `<div class="empty-state"><i class="fas fa-exclamation-triangle" style="color:var(--warning);"></i><p>${err.message}</p></div>`; }
 }
 function actualizarNavAnioMovVecino() {
@@ -4522,6 +4539,52 @@ function _qrLoaderVisible(visible) {
     if (tokenEl) tokenEl.textContent = "";
   } else {
     loader.style.display = "none"; wrap.classList.add("visible");
+  }
+}
+
+let _precargandoQrEnCurso = false;
+async function _precargarMirrorQrVecino() {
+  if (!state.casa || state.esAdmin || _precargandoQrEnCurso) return;
+  _precargandoQrEnCurso = true;
+  try {
+    const casaActual = state.casa;
+    const tokenActual = state.sessionToken;
+    const cacheKey = "qr_residente_" + casaActual;
+    const cachedQR = await obtenerSesionDB(cacheKey);
+    if (cachedQR && cachedQR.mirrorQrKey) {
+      state.mirrorQrKey = cachedQR.mirrorQrKey;
+      if (window.__lcRealtime && typeof window.__lcRealtime.activarQrVecino === "function") {
+        window.__lcRealtime.activarQrVecino(state.mirrorQrKey);
+      }
+      if (window.__lcRealtime && typeof window.__lcRealtime.leerSnapshot === "function") {
+        const snapQR = await window.__lcRealtime.leerSnapshot(state.mirrorQrKey, false);
+        if (await _aplicarMirrorQrVecino(snapQR)) return;
+      }
+    }
+    if (!tokenActual) return;
+    const res = await apiQR({ action: "qrObtenerPanelVecino", casa: casaActual, sessionToken: tokenActual });
+    if (state.casa !== casaActual || !res || !res.residente) return;
+    if (res.mirrorKeys && res.mirrorKeys.qrVecino) {
+      state.mirrorQrKey = res.mirrorKeys.qrVecino;
+      if (window.__lcRealtime && typeof window.__lcRealtime.activarQrVecino === "function") {
+        window.__lcRealtime.activarQrVecino(state.mirrorQrKey);
+      }
+    }
+    _qrState.miResidente = res.residente;
+    _qrState.visitantes = res.visitantes || [];
+    _qrState.historial = res.accesos || [];
+    _qrState.cargado = true;
+    const qrDataUrl = await _generarQRDataUrl(res.residente.token);
+    await guardarSesionDB(cacheKey, { residente: res.residente, qrDataUrl, mirrorQrKey: state.mirrorQrKey || null });
+    const tabQR = document.getElementById("vecinoTabAccesosQR");
+    if (tabQR && !tabQR.classList.contains("d-none-lc")) {
+      await renderMiQRResidente();
+      renderQRVisitantes();
+      renderHistorialQR();
+    }
+  } catch (e) {
+  } finally {
+    _precargandoQrEnCurso = false;
   }
 }
 
