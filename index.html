@@ -2653,11 +2653,11 @@ async function _aplicarMirrorVecino(colSnap, casSnap) {
   renderVecino();
 
   const tabMat = document.getElementById("vecinoTabMatriz");
-  if (tabMat && !tabMat.classList.contains("d-none-lc") && col.matrizActual && Number(state.anioMatrizVecino) === Number(col.matrizActual.anio)) {
-    renderMatrizGenerica("matrizVecinoContenedor", col.matrizActual);
+  if (tabMat && !tabMat.classList.contains("d-none-lc")) {
+    cargarMatrizVecino();
   }
   const tabMov = document.getElementById("vecinoTabMovimientos");
-  if (tabMov && !tabMov.classList.contains("d-none-lc") && (versionCambio || (col.movimientosAnioActual && Number(state.anioMovVecino) === Number(col.movimientosAnioActual.anio)))) {
+  if (tabMov && !tabMov.classList.contains("d-none-lc") && (versionCambio || col.movimientosPorAnio || (col.movimientosAnioActual && Number(state.anioMovVecino) === Number(col.movimientosAnioActual.anio)))) {
     cargarMovimientosVecino();
   }
   return true;
@@ -2707,6 +2707,209 @@ async function cargarVistaVecino(forzar = false) {
   } catch (err) { Swal.fire("Error", err.message, "error"); }
 }
 
+function _construirMesesAnioVecinoLocal(anioNum, movs, cfg) {
+  const anio = Number(anioNum) || new Date().getFullYear();
+  const hoy = new Date();
+  const anioActual = hoy.getFullYear();
+  const mesActual = hoy.getMonth() + 1;
+  const mesInicioStr = String((cfg && cfg.mesInicioOperacion) || "2026-11");
+  const [anioIniRaw, mesIniRaw] = mesInicioStr.split("-").map(Number);
+  const anioIni = anioIniRaw || 2026;
+  const mesIni = mesIniRaw || 11;
+  const lista = Array.isArray(movs) ? movs : [];
+  const pagados = new Set();
+  const pendientes = new Set();
+  const prefix = String(anio) + "-";
+  for (let i = 0; i < lista.length; i++) {
+    const m = lista[i];
+    if (!m || (m.tipo && m.tipo !== "Aportacion")) continue;
+    const mes = String(m.mes || "").trim();
+    if (!mes.startsWith(prefix)) continue;
+    if (m.estado === "Aprobado") pagados.add(mes);
+    else if (m.estado === "Pendiente") pendientes.add(mes);
+  }
+  const arr = [];
+  for (let m = 1; m <= 12; m++) {
+    const mesStr = `${anio}-${String(m).padStart(2, "0")}`;
+    const esAnteriorAlInicio = (anio < anioIni) || (anio === anioIni && m < mesIni);
+    const pagado = pagados.has(mesStr);
+    arr.push({
+      mes: mesStr,
+      pagado,
+      pendiente: !pagado && pendientes.has(mesStr),
+      esFuturo: anio > anioActual || (anio === anioActual && m > mesActual),
+      esActual: anio === anioActual && m === mesActual,
+      noAplica: esAnteriorAlInicio
+    });
+  }
+  return arr;
+}
+
+function _pagosPorCasaDesdeMovimientos(movimientos) {
+  const pagosPorCasa = {};
+  const lista = Array.isArray(movimientos) ? movimientos : [];
+  for (let i = 0; i < lista.length; i++) {
+    const m = lista[i];
+    if (!m || String(m.tipo || "").trim() !== "Aportacion") continue;
+    const mesNorm = String(m.mes || "").trim();
+    if (!/^\d{4}-\d{2}$/.test(mesNorm)) continue;
+    const casaUpper = String(m.casa || "").trim().toUpperCase();
+    if (!casaUpper) continue;
+    const estado = String(m.estado || "").trim();
+    if (!pagosPorCasa[casaUpper]) pagosPorCasa[casaUpper] = {};
+    if (estado === "Aprobado") pagosPorCasa[casaUpper][mesNorm] = "Aprobado";
+    else if (estado === "Pendiente" && pagosPorCasa[casaUpper][mesNorm] !== "Aprobado") {
+      pagosPorCasa[casaUpper][mesNorm] = "Pendiente";
+    }
+  }
+  return pagosPorCasa;
+}
+
+function _construirMatrizLocal(casasFuente, pagosPorCasa, anioNum, mesInicioStr) {
+  const anio = Number(anioNum) || new Date().getFullYear();
+  const hoy = new Date();
+  const anioActual = hoy.getFullYear();
+  const mesActual = hoy.getMonth() + 1;
+  const [anioIniRaw, mesIniRaw] = String(mesInicioStr || "2026-11").split("-").map(Number);
+  const anioIni = anioIniRaw || 2026;
+  const mesIni = mesIniRaw || 11;
+
+  const mesesDelAnio = [];
+  for (let m = 1; m <= 12; m++) {
+    const esAnteriorAlInicio = (anio < anioIni) || (anio === anioIni && m < mesIni);
+    mesesDelAnio.push({
+      numero: m,
+      mesStr: `${anio}-${String(m).padStart(2, "0")}`,
+      esFuturo: anio > anioActual || (anio === anioActual && m > mesActual),
+      esActual: anio === anioActual && m === mesActual,
+      noAplica: esAnteriorAlInicio
+    });
+  }
+
+  const activas = (Array.isArray(casasFuente) ? casasFuente : [])
+    .filter(c => String(c.estado || "Activa") === "Activa")
+    .map(c => ({
+      casa: String(c.casa || ""),
+      estado: String(c.estado || "Activa"),
+      saldo: Number(c.saldo) || 0,
+      nombre: String(c.nombre || "")
+    }))
+    .sort((a, b) => a.casa.localeCompare(b.casa, undefined, { numeric: true }));
+
+  const mapaPagos = pagosPorCasa || {};
+  const matrizCasas = activas.map(c => {
+    const pagos = mapaPagos[c.casa.toUpperCase()] || {};
+    return {
+      ...c,
+      meses: mesesDelAnio.map(m => {
+        const estadoPago = pagos[m.mesStr] || "";
+        return {
+          mes: m.mesStr,
+          numero: m.numero,
+          pagado: estadoPago === "Aprobado",
+          pendiente: estadoPago === "Pendiente",
+          esFuturo: m.esFuturo,
+          esActual: m.esActual,
+          noAplica: m.noAplica
+        };
+      })
+    };
+  });
+
+  return { anio, meses: mesesDelAnio, casas: matrizCasas };
+}
+
+function _construirEstadoCuentaLocal(movimientos, anioNum, mesFiltro) {
+  const anio = Number(anioNum) || new Date().getFullYear();
+  let anioAnt, mesAnt;
+  if (mesFiltro) {
+    const mNum = Number(mesFiltro);
+    if (mNum === 1) { anioAnt = anio - 1; mesAnt = 12; }
+    else { anioAnt = anio; mesAnt = mNum - 1; }
+  } else {
+    anioAnt = anio - 1;
+    mesAnt = 12;
+  }
+
+  const datos = { aportaciones: [], egresos: [], intereses: [] };
+  const datosAnt = { aportaciones: 0, egresos: 0, intereses: 0 };
+  const lista = Array.isArray(movimientos) ? movimientos : [];
+
+  for (let i = 0; i < lista.length; i++) {
+    const row = lista[i];
+    if (!row) continue;
+    const tipo = String(row.tipo || "").trim();
+    const estado = String(row.estado || "").trim();
+    const fecha = formatearFechaDDMMYYYY(row.fechaDeposito);
+    const [dd, mm, yyyy] = fecha.split("/").map(Number);
+    if (!dd || !mm || !yyyy) continue;
+
+    const monto = Number(row.monto) || 0;
+    const obs = String(row.observacion || "");
+    const comprobante = String(row.comprobanteUrl || "");
+
+    const esAnterior = (yyyy === anioAnt && mm === mesAnt);
+    const esActual = mesFiltro ? (yyyy === anio && mm === Number(mesFiltro)) : (yyyy === anio);
+
+    if (esAnterior) {
+      if (tipo === "Egreso") datosAnt.egresos += monto;
+      else if (tipo === "Interes") datosAnt.intereses += monto;
+      else if (tipo === "Aportacion" && estado === "Aprobado") datosAnt.aportaciones += monto;
+    }
+
+    if (esActual) {
+      if (tipo === "Aportacion") {
+        datos.aportaciones.push({
+          casa: String(row.casa || ""),
+          mes: String(row.mes || ""),
+          fecha,
+          monto,
+          estado,
+          obs,
+          comprobante
+        });
+      } else if (tipo === "Egreso") {
+        datos.egresos.push({ fecha, monto, obs, comprobante });
+      } else if (tipo === "Interes") {
+        datos.intereses.push({ fecha, monto, obs, comprobante });
+      }
+    }
+  }
+
+  const cmp = (a, b) => {
+    const [da, ma, ya] = a.fecha.split("/").map(Number);
+    const [db, mb, yb] = b.fecha.split("/").map(Number);
+    return (ya - yb) || (ma - mb) || (da - db);
+  };
+  datos.aportaciones.sort(cmp);
+  datos.egresos.sort(cmp);
+  datos.intereses.sort(cmp);
+
+  const totalAportacionesAprobadas = datos.aportaciones.filter(a => a.estado === "Aprobado").reduce((s, x) => s + x.monto, 0);
+  const totalIntereses = datos.intereses.reduce((s, x) => s + x.monto, 0);
+  const totalEgresos = datos.egresos.reduce((s, x) => s + x.monto, 0);
+
+  return {
+    anio,
+    mes: mesFiltro || null,
+    aportaciones: datos.aportaciones,
+    egresos: datos.egresos,
+    intereses: datos.intereses,
+    totalAportaciones: totalAportacionesAprobadas,
+    totalIntereses,
+    totalEgresos,
+    saldoNeto: totalAportacionesAprobadas + totalIntereses - totalEgresos,
+    totalesMesAnterior: {
+      aportaciones: datosAnt.aportaciones,
+      intereses: datosAnt.intereses,
+      egresos: datosAnt.egresos,
+      saldoNeto: datosAnt.aportaciones + datosAnt.intereses - datosAnt.egresos,
+      anio: anioAnt,
+      mes: mesAnt
+    }
+  };
+}
+
 function renderVecino() {
   const d = state.datosVecino;
   if (!d) return;
@@ -2727,7 +2930,7 @@ function renderVecino() {
   else if (mesActualObj && mesActualObj.pendiente) document.getElementById("vecinoMesActualInfo").textContent = `Tu pago de ${nombreMesCorto(mesActual)} está pendiente de aprobación.`;
   else document.getElementById("vecinoMesActualInfo").textContent = `Aún no has pagado ${nombreMesCorto(mesActual)}.`;
 
-  if (state.anioVecino === new Date().getFullYear()) {
+  if (state.anioVecino === new Date().getFullYear() && Array.isArray(d.mesesDelAnioActual)) {
     renderMesesVecino(d.mesesDelAnioActual);
     document.getElementById("mesesLoaderVecino").classList.add("d-none-lc");
   } else cargarMesesAnioVecino(state.anioVecino);
@@ -2766,6 +2969,15 @@ function renderMesesVecino(meses) {
 }
 
 async function cargarMesesAnioVecino(anio) {
+  const d = state.datosVecino;
+  if (d && Array.isArray(d.movimientos)) {
+    const mesesLocal = (Number(anio) === new Date().getFullYear() && Array.isArray(d.mesesDelAnioActual))
+      ? d.mesesDelAnioActual
+      : _construirMesesAnioVecinoLocal(anio, d.movimientos, d.config);
+    renderMesesVecino(mesesLocal);
+    document.getElementById("mesesLoaderVecino").classList.add("d-none-lc");
+    return;
+  }
   document.getElementById("mesesLoaderVecino").classList.remove("d-none-lc");
   document.getElementById("vecinoMesesCompleto").innerHTML = "";
   try {
@@ -2891,6 +3103,10 @@ async function cargarMovimientosVecino() {
     container.innerHTML = movs.map(movTemplate).join("");
   };
 
+  if (_mirrorColoniaData && _mirrorColoniaData.movimientosPorAnio && typeof _mirrorColoniaData.movimientosPorAnio === "object") {
+    filtrarMovs(_mirrorColoniaData.movimientosPorAnio[String(state.anioMovVecino)] || []);
+    return;
+  }
   if (_mirrorColoniaData && _mirrorColoniaData.movimientosAnioActual && Number(state.anioMovVecino) === Number(_mirrorColoniaData.movimientosAnioActual.anio)) {
     filtrarMovs(_mirrorColoniaData.movimientosAnioActual.movimientos);
     return;
@@ -2929,6 +3145,16 @@ async function cargarMatrizVecino() {
   actualizarNavAnioMatrizVecino();
   if (_mirrorColoniaData && _mirrorColoniaData.matrizActual && Number(state.anioMatrizVecino) === Number(_mirrorColoniaData.matrizActual.anio)) {
     renderMatrizGenerica("matrizVecinoContenedor", _mirrorColoniaData.matrizActual);
+    return;
+  }
+  if (_mirrorColoniaData && Array.isArray(_mirrorColoniaData.casasActivas) && _mirrorColoniaData.pagosMatrizPorCasa) {
+    const matLocal = _construirMatrizLocal(
+      _mirrorColoniaData.casasActivas,
+      _mirrorColoniaData.pagosMatrizPorCasa,
+      state.anioMatrizVecino,
+      _mirrorColoniaData.config && _mirrorColoniaData.config.mesInicioOperacion
+    );
+    renderMatrizGenerica("matrizVecinoContenedor", matLocal);
     return;
   }
   container.innerHTML = `<div class="text-center p-4"><div class="spinner-border text-primary" role="status"></div></div>`;
@@ -3596,10 +3822,13 @@ async function _aplicarMirrorAdmin(admSnap, movsCompletos, colSnap) {
   actualizarStatsAdmin(); actualizarNavAnioEdoCuenta(); actualizarNavAnioMatriz();
 
   const tabEstado = document.getElementById("adminTabEstado");
-  if (tabEstado && !tabEstado.classList.contains("d-none-lc") && _mirrorColoniaData && _mirrorColoniaData.matrizActual && Number(state.anioMatrizAdmin) === Number(_mirrorColoniaData.matrizActual.anio)) {
-    state.matrizAdminData = _mirrorColoniaData.matrizActual;
-    renderMatrizGenerica("adminMatrizContenedor", state.matrizAdminData);
-    aplicarFiltroMatrizAdmin();
+  if (tabEstado && !tabEstado.classList.contains("d-none-lc")) {
+    cargarMatrizAdmin();
+  }
+  const tabEdoCta = document.getElementById("adminTabEstadoCuenta");
+  const prevEdoCta = document.getElementById("edoCuentaAdminPreview");
+  if (tabEdoCta && !tabEdoCta.classList.contains("d-none-lc") && prevEdoCta && prevEdoCta.querySelector(".edo-cuenta-preview")) {
+    verEstadoCuentaAdmin();
   }
   return true;
 }
@@ -4040,6 +4269,28 @@ async function cargarMatrizAdmin() {
     aplicarFiltroMatrizAdmin();
     return;
   }
+  if (Array.isArray(state.datosAdmin.casas) && state.datosAdmin.casas.length > 0) {
+    state.matrizAdminData = _construirMatrizLocal(
+      state.datosAdmin.casas,
+      _pagosPorCasaDesdeMovimientos(state.datosAdmin.movimientos || []),
+      state.anioMatrizAdmin,
+      state.datosAdmin.config && state.datosAdmin.config.mesInicioOperacion
+    );
+    renderMatrizGenerica("adminMatrizContenedor", state.matrizAdminData);
+    aplicarFiltroMatrizAdmin();
+    return;
+  }
+  if (_mirrorColoniaData && Array.isArray(_mirrorColoniaData.casasActivas) && _mirrorColoniaData.pagosMatrizPorCasa) {
+    state.matrizAdminData = _construirMatrizLocal(
+      _mirrorColoniaData.casasActivas,
+      _mirrorColoniaData.pagosMatrizPorCasa,
+      state.anioMatrizAdmin,
+      _mirrorColoniaData.config && _mirrorColoniaData.config.mesInicioOperacion
+    );
+    renderMatrizGenerica("adminMatrizContenedor", state.matrizAdminData);
+    aplicarFiltroMatrizAdmin();
+    return;
+  }
   container.innerHTML = `<div class="text-center p-4"><div class="spinner-border text-primary" role="status"></div></div>`;
   try {
     const res = await apiCallCached({ payload: { action: "adminMatrizEstado", sessionToken: state.adminToken, anio: state.anioMatrizAdmin }, cacheKey: "admin_matriz_" + state.anioMatrizAdmin });
@@ -4091,6 +4342,11 @@ function actualizarEstadoCuentaAdminMes() {
 }
 async function verEstadoCuentaAdmin() {
   const cont = document.getElementById("edoCuentaAdminPreview");
+  if (_mirrorAdminLoaded || (Array.isArray(state.datosAdmin.movimientos) && state.datosAdmin.movimientos.length > 0)) {
+    const dataLocal = _construirEstadoCuentaLocal(state.datosAdmin.movimientos || [], state.anioEdoCuentaAdmin, state.edoCuentaAdminMes || null);
+    cont.innerHTML = renderEstadoCuentaPreview(dataLocal);
+    return;
+  }
   cont.innerHTML = `<div class="text-center p-4"><div class="spinner-border text-primary" role="status"></div></div>`;
   try {
     const mesKey = state.edoCuentaAdminMes || "all";
@@ -5594,10 +5850,8 @@ window.__lcOnMirrorUpdate = async function(kind, data) {
           _renderizarAvisos("ADMIN", _leerAvisosCacheLocal());
         }
         const tabEstado = document.getElementById("adminTabEstado");
-        if (tabEstado && !tabEstado.classList.contains("d-none-lc") && _mirrorColoniaData.matrizActual && Number(state.anioMatrizAdmin) === Number(_mirrorColoniaData.matrizActual.anio)) {
-          state.matrizAdminData = _mirrorColoniaData.matrizActual;
-          renderMatrizGenerica("adminMatrizContenedor", state.matrizAdminData);
-          aplicarFiltroMatrizAdmin();
+        if (tabEstado && !tabEstado.classList.contains("d-none-lc")) {
+          cargarMatrizAdmin();
         }
       }
       return;

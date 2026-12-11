@@ -734,7 +734,8 @@ function cambiarTab(tab, btn) {
     document.getElementById("tabEscaner").classList.remove("d-none-lc");
   } else if (tab === "directorio") {
     document.getElementById("tabDirectorio").classList.remove("d-none-lc");
-    if (directorioCache.length === 0) cargarDirectorio(false);
+    const mirrorSegActivo = !!(window.__lcSegRealtime && typeof window.__lcSegRealtime.esMirrorActivo === "function" && window.__lcSegRealtime.esMirrorActivo());
+    if (!mirrorSegActivo && directorioCache.length === 0) cargarDirectorio(false);
   }
 }
 
