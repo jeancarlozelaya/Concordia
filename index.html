@@ -689,7 +689,7 @@ select.form-control-lc { cursor: pointer; }
       </div>
       <button type="button" class="ifa-close" onclick="cerrarAyudaIframe()" title="Cerrar"><i class="fas fa-times"></i></button>
     </div>
-    <div class="iframe-ayuda-body"><iframe id="iframeAyuda" src="about:blank" title="Menú de Ayuda" onload="_onIframeAyudaLoad()"></iframe></div>
+    <div class="iframe-ayuda-body"><iframe id="iframeAyuda" title="Menú de Ayuda"></iframe></div>
   </div>
 </div>
 
@@ -2012,6 +2012,8 @@ function _onIframeAyudaLoad() {
     // Si la subpágina no es same-origin, conservar estado notificado por postMessage
   }
 }
+const _iframeAyudaEl = document.getElementById("iframeAyuda");
+if (_iframeAyudaEl) _iframeAyudaEl.addEventListener("load", _onIframeAyudaLoad);
 
 function volverAlMenuAyudaIframe() {
   const iframe = document.getElementById("iframeAyuda");
@@ -2417,6 +2419,8 @@ async function intentarAutoLogin() {
               state.perfilCompletadoEnSesion = false;
               abrirPantallaCompletarPerfil(res.perfilCompleto, res.debeCambiarPassword);
               mostrarPantalla("completarPerfil");
+            } else if (!_mirrorColoniaData || !Array.isArray(_mirrorColoniaData.casasActivas) || !_mirrorColoniaData.pagosMatrizPorCasa) {
+              await _cargarDesdeMirrorVecino(true);
             }
           }).catch(async (err) => {
             if (err.message && (err.message.includes("expirada") || err.message.includes("deshabilitada") || err.message.includes("incorrecta"))) {
@@ -2619,6 +2623,8 @@ async function _aplicarMirrorVecino(colSnap, casSnap) {
 
   _mirrorColoniaData = col;
   _mirrorCasaData = cas;
+  _matrizVecinoMemCache = {};
+  _movsVecinoMemCache = {};
 
   const perfilComp = !!(cas.nombre && cas.email && cas.telefono);
   if (!perfilComp || cas.debeCambiarPassword) {
@@ -3087,10 +3093,14 @@ document.querySelectorAll("#pantallaVecino .nav-pill").forEach(btn => {
   });
 });
 
+let _matrizVecinoMemCache = {};
+let _movsVecinoMemCache = {};
+
 async function cargarMovimientosVecino() {
   const container = document.getElementById("vecinoMovimientosLista");
   actualizarNavAnioMovVecino();
   const st = state.subtabMovVecino;
+  const anioKey = String(state.anioMovVecino);
   const filtrarMovs = (lista) => {
     let movs = Array.isArray(lista) ? lista : [];
     if (st === "aportaciones") movs = movs.filter(m => m.tipo === "Aportacion");
@@ -3104,11 +3114,15 @@ async function cargarMovimientosVecino() {
   };
 
   if (_mirrorColoniaData && _mirrorColoniaData.movimientosPorAnio && typeof _mirrorColoniaData.movimientosPorAnio === "object") {
-    filtrarMovs(_mirrorColoniaData.movimientosPorAnio[String(state.anioMovVecino)] || []);
+    filtrarMovs(_mirrorColoniaData.movimientosPorAnio[anioKey] || []);
     return;
   }
   if (_mirrorColoniaData && _mirrorColoniaData.movimientosAnioActual && Number(state.anioMovVecino) === Number(_mirrorColoniaData.movimientosAnioActual.anio)) {
     filtrarMovs(_mirrorColoniaData.movimientosAnioActual.movimientos);
+    return;
+  }
+  if (Array.isArray(_movsVecinoMemCache[anioKey])) {
+    filtrarMovs(_movsVecinoMemCache[anioKey]);
     return;
   }
 
@@ -3118,7 +3132,8 @@ async function cargarMovimientosVecino() {
       payload: { action: "vecinoObtenerMovimientosAnio", casa: state.casa, sessionToken: state.sessionToken, anio: state.anioMovVecino },
       cacheKey: "vecino_movs_" + state.casa + "_" + state.anioMovVecino
     });
-    filtrarMovs(res.movimientos);
+    _movsVecinoMemCache[anioKey] = Array.isArray(res.movimientos) ? res.movimientos : [];
+    filtrarMovs(_movsVecinoMemCache[anioKey]);
   } catch (err) { container.innerHTML = `<div class="empty-state"><i class="fas fa-exclamation-triangle" style="color:var(--warning);"></i><p>${err.message}</p></div>`; }
 }
 function actualizarNavAnioMovVecino() {
@@ -3143,6 +3158,7 @@ function cambiarSubtabVecino(sub, btn) {
 async function cargarMatrizVecino() {
   const container = document.getElementById("matrizVecinoContenedor");
   actualizarNavAnioMatrizVecino();
+  const anioKey = String(state.anioMatrizVecino);
   if (_mirrorColoniaData && _mirrorColoniaData.matrizActual && Number(state.anioMatrizVecino) === Number(_mirrorColoniaData.matrizActual.anio)) {
     renderMatrizGenerica("matrizVecinoContenedor", _mirrorColoniaData.matrizActual);
     return;
@@ -3157,12 +3173,17 @@ async function cargarMatrizVecino() {
     renderMatrizGenerica("matrizVecinoContenedor", matLocal);
     return;
   }
+  if (_matrizVecinoMemCache[anioKey]) {
+    renderMatrizGenerica("matrizVecinoContenedor", _matrizVecinoMemCache[anioKey]);
+    return;
+  }
   container.innerHTML = `<div class="text-center p-4"><div class="spinner-border text-primary" role="status"></div></div>`;
   try {
     const res = await apiCallCached({
       payload: { action: "vecinoObtenerMatrizEstado", casa: state.casa, sessionToken: state.sessionToken, anio: state.anioMatrizVecino },
       cacheKey: "vecino_matriz_" + state.casa + "_" + state.anioMatrizVecino
     });
+    _matrizVecinoMemCache[anioKey] = res;
     renderMatrizGenerica("matrizVecinoContenedor", res);
   } catch (err) { container.innerHTML = `<div class="empty-state"><i class="fas fa-exclamation-triangle" style="color:var(--warning);"></i><p>${err.message}</p></div>`; }
 }
@@ -4844,13 +4865,30 @@ async function _precargarMirrorQrVecino() {
   }
 }
 
+function _deduplicarVisitantesQR(lista) {
+  const arr = Array.isArray(lista) ? lista : [];
+  const vistos = new Set();
+  const out = [];
+  for (let i = 0; i < arr.length; i++) {
+    const item = arr[i];
+    if (!item) continue;
+    const key = String(item.id || item.token || "").trim();
+    if (key) {
+      if (vistos.has(key)) continue;
+      vistos.add(key);
+    }
+    out.push(item);
+  }
+  return out;
+}
+
 async function _aplicarMirrorQrVecino(snap) {
   if (!state.casa || state.esAdmin || !snap || !snap.exists) return false;
   const q = snap.payload || {};
   if (!q.residente || !q.residente.token) return false;
   const prevToken = _qrState.miResidente && _qrState.miResidente.token;
   _qrState.miResidente = q.residente;
-  _qrState.visitantes = q.visitantes || [];
+  _qrState.visitantes = _deduplicarVisitantesQR(q.visitantes || []);
   _qrState.historial = q.accesos || [];
   _qrState.cargado = true;
 
@@ -4946,7 +4984,7 @@ async function cargarAccesosQR(forzar = false) {
 async function _recargarSoloVisitantes() {
   try {
     const res = await apiQR({ action: "qrListarVisitantes", casa: state.casa, sessionToken: state.sessionToken });
-    _qrState.visitantes = res.visitantes || [];
+    _qrState.visitantes = _deduplicarVisitantesQR(res.visitantes || []);
     renderQRVisitantes();
   } catch (err) {}
 }
@@ -4963,6 +5001,7 @@ async function renderMiQRResidente() {
 
 function renderQRVisitantes() {
   const cont = document.getElementById("listaQRVisitantes");
+  _qrState.visitantes = _deduplicarVisitantesQR(_qrState.visitantes);
   if (!_qrState.visitantes.length) {
     cont.innerHTML = `<div class="empty-state"><i class="fas fa-qrcode"></i><p>Sin QRs de visitantes. Crea uno nuevo con el botón +.</p></div>`;
     return;
@@ -5039,8 +5078,9 @@ async function crearQRVisitante() {
   try {
     const res = await apiQR({ action: "qrCrearVisitante", casa: state.casa, sessionToken: state.sessionToken, nombreVisitante: nombre, placa, cantidadPersonas: personas, duracionHoras: duracion, multiuso, notas });
     bootstrap.Modal.getInstance(document.getElementById("modalQRVisitante"))?.hide();
-    _qrState.visitantes.unshift(res); renderQRVisitantes(); hideLoading();
-    _emitirRealtime(["seguridad", "casa_" + state.casa], "qr_visitante", _versionLocal, state.casa);
+    _qrState.visitantes = _deduplicarVisitantesQR([res, ...(_qrState.visitantes || [])]);
+    renderQRVisitantes(); hideLoading();
+    _emitirRealtime(["seguridad"], "qr_visitante", _versionLocal, state.casa);
     verQRVisitante(res.id);
   } catch (err) { hideLoading(); Swal.fire("Error", err.message, "error"); }
   finally { _qrState.procesando = false; btn.disabled = false; btn.innerHTML = htmlOrig; }
@@ -6018,7 +6058,7 @@ console.log("La Concordia - App v31 cargada");
 
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/11.4.0/firebase-app.js";
-import { getFirestore, doc, getDoc, getDocFromServer, setDoc, onSnapshot, serverTimestamp } from "https://www.gstatic.com/firebasejs/11.4.0/firebase-firestore.js";
+import { initializeFirestore, doc, getDoc, getDocFromServer, setDoc, onSnapshot, serverTimestamp } from "https://www.gstatic.com/firebasejs/11.4.0/firebase-firestore.js";
 
 const firebaseConfig = {
   projectId: "gen-lang-client-0303805292",
@@ -6058,7 +6098,7 @@ function handleFirestoreError(error, operationType, path) {
 }
 
 const app = initializeApp(firebaseConfig);
-const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
+const db = initializeFirestore(app, { experimentalAutoDetectLongPolling: true }, firebaseConfig.firestoreDatabaseId);
 
 async function testConnection() {
   try {
@@ -6163,6 +6203,7 @@ function detener() {
   lastCasSnap = null;
   lastAdmSnap = null;
   activeQrSnapId = "";
+  window.__lcMirrorSchemaOk = false;
 }
 
 function subscribeChannel(channelId) {
@@ -6268,13 +6309,17 @@ function activarVecino(casa, mirrorKeys = null, qrvKey = null) {
   if (mirrorKeys && isAllowedSnapId(mirrorKeys.colonia) && isAllowedSnapId(mirrorKeys.casa)) {
     subscribeMirrorDoc(mirrorKeys.colonia, (snap, isInit) => {
       lastColSnap = snap;
-      if (lastCasSnap && (!isInit || Number(snap.dataVersion) > Number(window.__lcGetLocalVersion ? window.__lcGetLocalVersion() : 0))) {
+      const needsSchema = !!(snap.payload && snap.payload.casasActivas && (!window.__lcMirrorSchemaOk));
+      if (needsSchema) window.__lcMirrorSchemaOk = true;
+      if (lastCasSnap && (!isInit || needsSchema || Number(snap.dataVersion) > Number(window.__lcGetLocalVersion ? window.__lcGetLocalVersion() : 0))) {
         mirrorQueue = mirrorQueue.then(() => window.__lcOnMirrorUpdate("colonia", { colSnap: lastColSnap, casSnap: lastCasSnap })).catch(() => {});
       }
     });
     subscribeMirrorDoc(mirrorKeys.casa, (snap, isInit) => {
       lastCasSnap = snap;
-      if (lastColSnap && (!isInit || Number(snap.dataVersion) > Number(window.__lcGetLocalVersion ? window.__lcGetLocalVersion() : 0))) {
+      const needsSchema = !!(lastColSnap && lastColSnap.payload && lastColSnap.payload.casasActivas && (!window.__lcMirrorSchemaOk));
+      if (needsSchema) window.__lcMirrorSchemaOk = true;
+      if (lastColSnap && (!isInit || needsSchema || Number(snap.dataVersion) > Number(window.__lcGetLocalVersion ? window.__lcGetLocalVersion() : 0))) {
         mirrorQueue = mirrorQueue.then(() => window.__lcOnMirrorUpdate("casa", { colSnap: lastColSnap, casSnap: lastCasSnap })).catch(() => {});
       }
     });
