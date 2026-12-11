@@ -4820,6 +4820,11 @@ function _qrLoaderVisible(visible) {
 }
 
 let _precargandoQrEnCurso = false;
+let _ultimoQrMirrorVersion = "";
+let _ultimoQrMirrorApplyMs = 0;
+let _ultimoQrMutationLocalMs = 0;
+let _qrRealtimeRefreshPromise = null;
+
 async function _precargarMirrorQrVecino() {
   if (!state.casa || state.esAdmin || _precargandoQrEnCurso) return;
   _precargandoQrEnCurso = true;
@@ -4835,7 +4840,15 @@ async function _precargarMirrorQrVecino() {
       }
       if (window.__lcRealtime && typeof window.__lcRealtime.leerSnapshot === "function") {
         const snapQR = await window.__lcRealtime.leerSnapshot(state.mirrorQrKey, false);
-        if (await _aplicarMirrorQrVecino(snapQR)) return;
+        if (await _aplicarMirrorQrVecino(snapQR)) {
+          window.__lcRealtime.leerSnapshot(state.mirrorQrKey, true).then(async (srv) => {
+            if (state.casa !== casaActual) return;
+            if (!(await _aplicarMirrorQrVecino(srv)) && tokenActual) {
+              await cargarAccesosQR(true, true);
+            }
+          }).catch(() => {});
+          return;
+        }
       }
     }
     if (!tokenActual) return;
@@ -4848,7 +4861,7 @@ async function _precargarMirrorQrVecino() {
       }
     }
     _qrState.miResidente = res.residente;
-    _qrState.visitantes = res.visitantes || [];
+    _qrState.visitantes = _deduplicarVisitantesQR(res.visitantes || []);
     _qrState.historial = res.accesos || [];
     _qrState.cargado = true;
     const qrDataUrl = await _generarQRDataUrl(res.residente.token);
@@ -4886,6 +4899,9 @@ async function _aplicarMirrorQrVecino(snap) {
   if (!state.casa || state.esAdmin || !snap || !snap.exists) return false;
   const q = snap.payload || {};
   if (!q.residente || !q.residente.token) return false;
+  if (snap.dataVersion) _ultimoQrMirrorVersion = String(snap.dataVersion);
+  _ultimoQrMirrorApplyMs = Date.now();
+
   const prevToken = _qrState.miResidente && _qrState.miResidente.token;
   _qrState.miResidente = q.residente;
   _qrState.visitantes = _deduplicarVisitantesQR(q.visitantes || []);
@@ -4905,7 +4921,7 @@ async function _aplicarMirrorQrVecino(snap) {
   return true;
 }
 
-async function cargarAccesosQR(forzar = false) {
+async function cargarAccesosQR(forzar = false, silencioso = false) {
   if (!state.casa) return;
   if (_qrState.cargado && !forzar) return;
 
@@ -4938,7 +4954,7 @@ async function cargarAccesosQR(forzar = false) {
     } catch (e) {}
   }
 
-  if (!tieneCacheLocal) _qrLoaderVisible(true);
+  if (!tieneCacheLocal && !silencioso && !_qrState.cargado) _qrLoaderVisible(true);
 
   try {
     const res = await apiQR({ action: "qrObtenerPanelVecino", casa: state.casa, sessionToken: state.sessionToken });
@@ -4951,7 +4967,7 @@ async function cargarAccesosQR(forzar = false) {
     }
 
     _qrState.miResidente = res.residente;
-    _qrState.visitantes = res.visitantes || [];
+    _qrState.visitantes = _deduplicarVisitantesQR(res.visitantes || []);
     _qrState.historial = res.accesos || [];
     _qrState.cargado = true;
 
@@ -4965,6 +4981,7 @@ async function cargarAccesosQR(forzar = false) {
     renderHistorialQR();
   } catch (err) {
     _qrLoaderVisible(false);
+    if (silencioso) return;
     if (!tieneCacheLocal) {
       Swal.fire("Error QR", err.message, "error");
     } else {
@@ -4979,6 +4996,30 @@ async function cargarAccesosQR(forzar = false) {
       });
     }
   }
+}
+
+async function _refrescarQrVecinoSilencioso() {
+  if (!state.casa || state.esAdmin || !state.sessionToken) return;
+  if (_qrRealtimeRefreshPromise) return _qrRealtimeRefreshPromise;
+  const signalTs = Date.now();
+  _qrRealtimeRefreshPromise = (async () => {
+    try {
+      await new Promise(r => setTimeout(r, 250));
+      if (!state.casa || state.esAdmin) return;
+      if (_ultimoQrMirrorApplyMs >= signalTs) return;
+      if (state.mirrorQrKey && window.__lcRealtime && typeof window.__lcRealtime.leerSnapshot === "function") {
+        const snap = await window.__lcRealtime.leerSnapshot(state.mirrorQrKey, true);
+        if (snap && snap.exists && String(snap.dataVersion || "") !== _ultimoQrMirrorVersion) {
+          if (await _aplicarMirrorQrVecino(snap)) return;
+        }
+      }
+      await cargarAccesosQR(true, true);
+    } catch (e) {
+    } finally {
+      _qrRealtimeRefreshPromise = null;
+    }
+  })();
+  return _qrRealtimeRefreshPromise;
 }
 
 async function _recargarSoloVisitantes() {
@@ -5079,8 +5120,9 @@ async function crearQRVisitante() {
     const res = await apiQR({ action: "qrCrearVisitante", casa: state.casa, sessionToken: state.sessionToken, nombreVisitante: nombre, placa, cantidadPersonas: personas, duracionHoras: duracion, multiuso, notas });
     bootstrap.Modal.getInstance(document.getElementById("modalQRVisitante"))?.hide();
     _qrState.visitantes = _deduplicarVisitantesQR([res, ...(_qrState.visitantes || [])]);
+    _ultimoQrMutationLocalMs = Date.now();
     renderQRVisitantes(); hideLoading();
-    _emitirRealtime(["seguridad"], "qr_visitante", _versionLocal, state.casa);
+    _emitirRealtime(["seguridad", "casa_" + state.casa], "qr_visitante", _versionLocal, state.casa);
     verQRVisitante(res.id);
   } catch (err) { hideLoading(); Swal.fire("Error", err.message, "error"); }
   finally { _qrState.procesando = false; btn.disabled = false; btn.innerHTML = htmlOrig; }
@@ -5129,6 +5171,8 @@ async function guardarEdicionQRVisitante() {
     bootstrap.Modal.getInstance(document.getElementById("modalEditarQR"))?.hide();
     const idx = _qrState.visitantes.findIndex(x => String(x.id) === String(id));
     if (idx !== -1) _qrState.visitantes[idx] = actualizado;
+    _qrState.visitantes = _deduplicarVisitantesQR(_qrState.visitantes);
+    _ultimoQrMutationLocalMs = Date.now();
     renderQRVisitantes(); hideLoading();
     _emitirRealtime(["seguridad", "casa_" + state.casa], "qr_visitante", _versionLocal, state.casa);
     Swal.fire({ icon: "success", title: "QR actualizado", timer: 1600, showConfirmButton: false });
@@ -5143,6 +5187,7 @@ async function revocarQRVisitante(id) {
   _qrState.procesando = true; showLoading("Deshabilitando...");
   try {
     await apiQR({ action: "qrRevocarVisitante", casa: state.casa, sessionToken: state.sessionToken, id });
+    _ultimoQrMutationLocalMs = Date.now();
     await _recargarSoloVisitantes(); hideLoading();
     _emitirRealtime(["seguridad", "casa_" + state.casa], "qr_visitante", _versionLocal, state.casa);
     Swal.fire({ icon: "success", title: "Deshabilitado", timer: 1500, showConfirmButton: false });
@@ -5160,6 +5205,7 @@ async function eliminarQRVisitante(id) {
   try {
     await apiQR({ action: "qrEliminarVisitante", casa: state.casa, sessionToken: state.sessionToken, id });
     _qrState.visitantes = _qrState.visitantes.filter(x => String(x.id) !== String(id));
+    _ultimoQrMutationLocalMs = Date.now();
     renderQRVisitantes(); hideLoading();
     _emitirRealtime(["seguridad", "casa_" + state.casa], "qr_visitante", _versionLocal, state.casa);
     Swal.fire({ icon: "success", title: "Eliminado", timer: 1500, showConfirmButton: false });
@@ -5175,8 +5221,9 @@ async function regenerarMiQRResidente() {
   try {
     const nuevoResidente = await apiQR({ action: "qrRegenerarResidente", casa: state.casa, sessionToken: state.sessionToken });
     _qrState.miResidente = nuevoResidente;
+    _ultimoQrMutationLocalMs = Date.now();
     const qrDataUrl = await _generarQRDataUrl(nuevoResidente.token);
-    await guardarSesionDB("qr_residente_" + state.casa, { residente: nuevoResidente, qrDataUrl });
+    await guardarSesionDB("qr_residente_" + state.casa, { residente: nuevoResidente, qrDataUrl, mirrorQrKey: state.mirrorQrKey || null });
     await renderMiQRResidente();
     hideLoading();
     _emitirRealtime(["seguridad", "casa_" + state.casa], "qr_residente", _versionLocal, state.casa);
@@ -6032,15 +6079,10 @@ window.__lcOnRealtimeSignal = async function(channel, sig) {
             }
           }
         } else if (evento === "qr_acceso" || evento === "qr_visitante" || evento === "qr_residente") {
-          const qrMirrorActivo = !!(state.mirrorQrKey && window.__lcRealtime && typeof window.__lcRealtime.esQrMirrorActivo === "function" && window.__lcRealtime.esQrMirrorActivo());
-          if (!qrMirrorActivo) {
-            _qrState.cargado = false;
-            const tabQR = document.getElementById("vecinoTabAccesosQR");
-            if (tabQR && !tabQR.classList.contains("d-none-lc")) cargarAccesosQR(true);
+          if (sig.senderId === "apps-script" && evento !== "qr_acceso" && (Date.now() - _ultimoQrMutationLocalMs) < 4000) {
+            return;
           }
-          if (evento === "qr_acceso") {
-            _toastRealtime("info", "Acceso QR registrado", `Se registró un ingreso para Casa ${miCasa}.`);
-          }
+          _refrescarQrVecinoSilencioso();
         } else if (evento === "recordatorio") {
           _toastRealtime("info", "Recordatorio de aportación", "Tienes una cuota mensual pendiente.");
         }
@@ -6125,6 +6167,7 @@ let lastColSnap = null;
 let lastCasSnap = null;
 let lastAdmSnap = null;
 let activeQrSnapId = "";
+let activeCasaRealtime = "";
 
 function sanitizeVersion(v) {
   const s = String(v == null ? "0" : v).replace(/\D/g, "");
@@ -6191,19 +6234,22 @@ async function leerAdminSnapshot(admKey, desdeServidor = false) {
   };
 }
 
-function detener() {
+function detener(limpiarQr = true) {
   unsubscribers.forEach(fn => { try { fn(); } catch (e) {} });
   unsubscribers = [];
   mirrorUnsubscribers.forEach(fn => { try { fn(); } catch (e) {} });
   mirrorUnsubscribers = [];
-  if (qrUnsubscriber) { try { qrUnsubscriber(); } catch (e) {} qrUnsubscriber = null; }
   mirrorActive = false;
-  qrMirrorActive = false;
   lastColSnap = null;
   lastCasSnap = null;
   lastAdmSnap = null;
-  activeQrSnapId = "";
   window.__lcMirrorSchemaOk = false;
+  if (limpiarQr) {
+    if (qrUnsubscriber) { try { qrUnsubscriber(); } catch (e) {} qrUnsubscriber = null; }
+    qrMirrorActive = false;
+    activeQrSnapId = "";
+    activeCasaRealtime = "";
+  }
 }
 
 function subscribeChannel(channelId) {
@@ -6300,9 +6346,11 @@ function activarQrVecino(qrvKey) {
 }
 
 function activarVecino(casa, mirrorKeys = null, qrvKey = null) {
-  detener();
   const c = sanitizeCasa(casa);
   if (!c) return;
+  const cambioCasa = activeCasaRealtime && activeCasaRealtime !== c;
+  detener(cambioCasa);
+  activeCasaRealtime = c;
   subscribeChannel("colonia");
   subscribeChannel("casa_" + c);
 

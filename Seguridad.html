@@ -835,6 +835,33 @@ function validarManual() {
 }
 
 let _ultimoValidarLocalMs = 0;
+let _ultimoSegOptimisticMs = 0;
+let _ultimoSegMirrorVersion = "";
+
+function _horaActualHn() {
+  try {
+    return new Intl.DateTimeFormat("es-HN", {
+      timeZone: "America/Tegucigalpa",
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: false
+    }).format(new Date());
+  } catch (e) {
+    const d = new Date();
+    return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
+  }
+}
+
+function _mapEstadoResultadoRegistro(res) {
+  const est = String((res && res.estado) || "").toLowerCase();
+  if (est === "permitido") return "PERMITIDO";
+  if (est === "vencido") return "VENCIDO";
+  if (est === "usado") return "YA-USADO";
+  if (est === "revocado") return "REVOCADO";
+  const msg = String((res && res.mensaje) || "").toLowerCase();
+  if (msg.includes("formato")) return "FORMATO-INVALIDO";
+  return "NO-EXISTE";
+}
 
 async function validarToken(token) {
   Swal.fire({
@@ -849,6 +876,24 @@ async function validarToken(token) {
     Swal.close();
     mostrarResultado(res);
     const casaEscaneada = String((res && res.datos && res.datos.casa) || "").trim().toUpperCase();
+    const tipoNorm = String((res && res.tipo) || "").toLowerCase();
+    const tipoLabel = tipoNorm === "residente" ? "Residente" : (tipoNorm === "visitante" ? "Visitante" : "Desconocido");
+    const nuevoReg = {
+      id: "opt_" + Date.now(),
+      token,
+      casa: casaEscaneada,
+      tipo: tipoLabel,
+      fechaHora: _horaActualHn(),
+      guardia: "Guardia",
+      resultado: _mapEstadoResultadoRegistro(res)
+    };
+    _ultimoSegOptimisticMs = Date.now();
+    historialCache = [nuevoReg, ...(Array.isArray(historialCache) ? historialCache : [])].slice(0, 30);
+    renderHistorial();
+    if (sesionRecordada) {
+      guardarEnDB(CACHE_HIST_KEY, { registros: historialCache }).catch(() => {});
+    }
+
     const chsQR = casaEscaneada ? ["seguridad", "casa_" + casaEscaneada] : ["seguridad"];
     _ultimoValidarLocalMs = Date.now();
     _emitirRealtimeSeguridad(chsQR, "qr_acceso", casaEscaneada);
@@ -1090,6 +1135,16 @@ function whatsappCasa(numero, casa) {
 async function _aplicarMirrorSeguridad(snap) {
   if (!currentToken || !snap || !snap.exists) return false;
   const p = snap.payload || {};
+  const ver = String(snap.dataVersion || "");
+  if ((Date.now() - _ultimoSegOptimisticMs) < 3500 && ver && ver === _ultimoSegMirrorVersion) {
+    if (Array.isArray(p.directorio)) {
+      directorioCache = p.directorio;
+      if (sesionRecordada) await guardarEnDB(CACHE_DIR_KEY, { directorio: directorioCache });
+      renderDirectorio();
+    }
+    return true;
+  }
+  if (ver) _ultimoSegMirrorVersion = ver;
   historialCache = Array.isArray(p.registros) ? p.registros : [];
   directorioCache = Array.isArray(p.directorio) ? p.directorio : [];
   if (sesionRecordada) {
@@ -1210,6 +1265,7 @@ document.addEventListener("DOMContentLoaded", async () => {
             inicializarBiometriaGuardia();
             mostrarPantalla("guardia");
             _activarRealtimeSeguridad(currentMirrorKeys);
+            window.__lcSegRealtime.leerSnapshot(currentMirrorKeys.seguridad, true).then(s => _aplicarMirrorSeguridad(s)).catch(() => {});
 
             apiQR({ action: "validarPasswordSeguridad", sessionToken: token }).then(async (resVal) => {
               if (resVal && resVal.mirrorKeys && JSON.stringify(resVal.mirrorKeys) !== JSON.stringify(currentMirrorKeys)) {
@@ -1337,19 +1393,21 @@ window.__lcOnSeguridadMirrorUpdate = async function(snap) {
 window.__lcOnSeguridadSignal = async function(sig) {
   if (!currentToken) return;
   const evento = String(sig.event || "");
-  const casaSig = String(sig.casa || "").trim().toUpperCase();
-  const mirrorSegActivo = !!(window.__lcSegRealtime && typeof window.__lcSegRealtime.esMirrorActivo === "function" && window.__lcSegRealtime.esMirrorActivo());
   if (evento === "qr_acceso") {
-    if (sig.senderId === "apps-script" && (Date.now() - _ultimoValidarLocalMs) < 4000) return;
-    if (!mirrorSegActivo) {
-      await cargarHistorial(true);
+    if ((Date.now() - _ultimoValidarLocalMs) < 5000) return;
+    const mirrorSegActivo = !!(window.__lcSegRealtime && typeof window.__lcSegRealtime.esMirrorActivo === "function" && window.__lcSegRealtime.esMirrorActivo());
+    if (mirrorSegActivo && currentMirrorKeys && currentMirrorKeys.seguridad && typeof window.__lcSegRealtime.leerSnapshot === "function") {
+      try {
+        const snap = await window.__lcSegRealtime.leerSnapshot(currentMirrorKeys.seguridad, true);
+        if (snap && snap.exists && String(snap.dataVersion || "") !== _ultimoSegMirrorVersion) {
+          await _aplicarMirrorSeguridad(snap);
+          return;
+        }
+      } catch (e) {}
     }
-    _toastRealtimeSeguridad("info", "Nuevo acceso registrado", casaSig ? `Casa ${casaSig}` : "");
+    await cargarHistorial(true);
   } else if (evento === "casa_actualizada") {
     await cargarDirectorio(true, true);
-    _toastRealtimeSeguridad("info", "Directorio actualizado", casaSig ? `Datos de Casa ${casaSig} actualizados.` : "");
-  } else if (evento === "qr_visitante" || evento === "qr_residente") {
-    _toastRealtimeSeguridad("info", "Pase QR actualizado", casaSig ? `Casa ${casaSig} actualizó sus códigos QR.` : "");
   }
 };
 
