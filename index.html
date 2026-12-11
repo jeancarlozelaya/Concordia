@@ -4825,6 +4825,33 @@ let _ultimoQrMirrorApplyMs = 0;
 let _ultimoQrMutationLocalMs = 0;
 let _qrRealtimeRefreshPromise = null;
 
+async function _asegurarMirrorQrKey() {
+  if (state.mirrorQrKey) return state.mirrorQrKey;
+  if (!state.casa || !state.sessionToken) return null;
+  const cacheKey = "qr_residente_" + state.casa;
+  const cachedQR = await obtenerSesionDB(cacheKey);
+  if (cachedQR && cachedQR.mirrorQrKey) {
+    state.mirrorQrKey = cachedQR.mirrorQrKey;
+    if (window.__lcRealtime && typeof window.__lcRealtime.activarQrVecino === "function") {
+      window.__lcRealtime.activarQrVecino(state.mirrorQrKey);
+    }
+    return state.mirrorQrKey;
+  }
+  const res = await apiQR({ action: "qrObtenerPanelVecino", casa: state.casa, sessionToken: state.sessionToken });
+  if (res && res.mirrorKeys && res.mirrorKeys.qrVecino) {
+    state.mirrorQrKey = res.mirrorKeys.qrVecino;
+    if (window.__lcRealtime && typeof window.__lcRealtime.activarQrVecino === "function") {
+      window.__lcRealtime.activarQrVecino(state.mirrorQrKey);
+    }
+    if (res.residente && window.__lcRealtime && typeof window.__lcRealtime.sembrarQrHouseDesdeDatos === "function") {
+      await window.__lcRealtime.sembrarQrHouseDesdeDatos(
+        state.mirrorQrKey, state.casa, res.residente, res.visitantes || [], res.accesos || []
+      );
+    }
+  }
+  return state.mirrorQrKey;
+}
+
 async function _precargarMirrorQrVecino() {
   if (!state.casa || state.esAdmin || _precargandoQrEnCurso) return;
   _precargandoQrEnCurso = true;
@@ -4838,16 +4865,34 @@ async function _precargarMirrorQrVecino() {
       if (window.__lcRealtime && typeof window.__lcRealtime.activarQrVecino === "function") {
         window.__lcRealtime.activarQrVecino(state.mirrorQrKey);
       }
-      if (window.__lcRealtime && typeof window.__lcRealtime.leerSnapshot === "function") {
-        const snapQR = await window.__lcRealtime.leerSnapshot(state.mirrorQrKey, false);
-        if (await _aplicarMirrorQrVecino(snapQR)) {
-          window.__lcRealtime.leerSnapshot(state.mirrorQrKey, true).then(async (srv) => {
+      if (window.__lcRealtime && typeof window.__lcRealtime.leerQrHouse === "function") {
+        const houseSnap = await window.__lcRealtime.leerQrHouse(state.mirrorQrKey, false);
+        if (await _aplicarMirrorQrVecino(houseSnap)) {
+          window.__lcRealtime.leerQrHouse(state.mirrorQrKey, true).then(async (srv) => {
             if (state.casa !== casaActual) return;
-            if (!(await _aplicarMirrorQrVecino(srv)) && tokenActual) {
-              await cargarAccesosQR(true, true);
+            if (await _aplicarMirrorQrVecino(srv)) return;
+            const mir = await window.__lcRealtime.leerSnapshot(state.mirrorQrKey, true);
+            if (mir && mir.exists && mir.payload && mir.payload.residente) {
+              await window.__lcRealtime.sembrarQrHouseDesdeDatos(
+                state.mirrorQrKey, casaActual, mir.payload.residente, mir.payload.visitantes || [], mir.payload.accesos || []
+              );
+              await _aplicarMirrorQrVecino(mir);
+              return;
             }
+            if (tokenActual) await cargarAccesosQR(true, true);
           }).catch(() => {});
           return;
+        }
+        const srvHouse = await window.__lcRealtime.leerQrHouse(state.mirrorQrKey, true);
+        if (await _aplicarMirrorQrVecino(srvHouse)) return;
+      }
+      if (window.__lcRealtime && typeof window.__lcRealtime.leerSnapshot === "function") {
+        const snapQR = await window.__lcRealtime.leerSnapshot(state.mirrorQrKey, true);
+        if (snapQR && snapQR.exists && snapQR.payload && snapQR.payload.residente) {
+          await window.__lcRealtime.sembrarQrHouseDesdeDatos(
+            state.mirrorQrKey, casaActual, snapQR.payload.residente, snapQR.payload.visitantes || [], snapQR.payload.accesos || []
+          );
+          if (await _aplicarMirrorQrVecino(snapQR)) return;
         }
       }
     }
@@ -4858,6 +4903,11 @@ async function _precargarMirrorQrVecino() {
       state.mirrorQrKey = res.mirrorKeys.qrVecino;
       if (window.__lcRealtime && typeof window.__lcRealtime.activarQrVecino === "function") {
         window.__lcRealtime.activarQrVecino(state.mirrorQrKey);
+      }
+      if (window.__lcRealtime && typeof window.__lcRealtime.sembrarQrHouseDesdeDatos === "function") {
+        await window.__lcRealtime.sembrarQrHouseDesdeDatos(
+          state.mirrorQrKey, casaActual, res.residente, res.visitantes || [], res.accesos || []
+        );
       }
     }
     _qrState.miResidente = res.residente;
@@ -4945,11 +4995,27 @@ async function cargarAccesosQR(forzar = false, silencioso = false) {
     tieneCacheLocal = true;
   }
 
+  if (state.mirrorQrKey && window.__lcRealtime && typeof window.__lcRealtime.leerQrHouse === "function") {
+    try {
+      const houseSnap = await window.__lcRealtime.leerQrHouse(state.mirrorQrKey, !!forzar);
+      if (await _aplicarMirrorQrVecino(houseSnap)) {
+        return;
+      }
+    } catch (e) {}
+  }
+
   if (state.mirrorQrKey && window.__lcRealtime && typeof window.__lcRealtime.leerSnapshot === "function") {
     try {
       const snapQR = await window.__lcRealtime.leerSnapshot(state.mirrorQrKey, !!forzar);
-      if (await _aplicarMirrorQrVecino(snapQR)) {
-        return;
+      if (snapQR && snapQR.exists && snapQR.payload && snapQR.payload.residente) {
+        if (typeof window.__lcRealtime.sembrarQrHouseDesdeDatos === "function") {
+          await window.__lcRealtime.sembrarQrHouseDesdeDatos(
+            state.mirrorQrKey, state.casa, snapQR.payload.residente, snapQR.payload.visitantes || [], snapQR.payload.accesos || []
+          );
+        }
+        if (await _aplicarMirrorQrVecino(snapQR)) {
+          return;
+        }
       }
     } catch (e) {}
   }
@@ -4963,6 +5029,11 @@ async function cargarAccesosQR(forzar = false, silencioso = false) {
       state.mirrorQrKey = res.mirrorKeys.qrVecino;
       if (window.__lcRealtime && typeof window.__lcRealtime.activarQrVecino === "function") {
         window.__lcRealtime.activarQrVecino(state.mirrorQrKey);
+      }
+      if (window.__lcRealtime && typeof window.__lcRealtime.sembrarQrHouseDesdeDatos === "function") {
+        await window.__lcRealtime.sembrarQrHouseDesdeDatos(
+          state.mirrorQrKey, state.casa, res.residente, res.visitantes || [], res.accesos || []
+        );
       }
     }
 
@@ -5004,13 +5075,13 @@ async function _refrescarQrVecinoSilencioso() {
   const signalTs = Date.now();
   _qrRealtimeRefreshPromise = (async () => {
     try {
-      await new Promise(r => setTimeout(r, 250));
+      await new Promise(r => setTimeout(r, 200));
       if (!state.casa || state.esAdmin) return;
       if (_ultimoQrMirrorApplyMs >= signalTs) return;
-      if (state.mirrorQrKey && window.__lcRealtime && typeof window.__lcRealtime.leerSnapshot === "function") {
-        const snap = await window.__lcRealtime.leerSnapshot(state.mirrorQrKey, true);
-        if (snap && snap.exists && String(snap.dataVersion || "") !== _ultimoQrMirrorVersion) {
-          if (await _aplicarMirrorQrVecino(snap)) return;
+      if (state.mirrorQrKey && window.__lcRealtime && typeof window.__lcRealtime.leerQrHouse === "function") {
+        const houseSnap = await window.__lcRealtime.leerQrHouse(state.mirrorQrKey, true);
+        if (houseSnap && houseSnap.exists && String(houseSnap.dataVersion || "") !== _ultimoQrMirrorVersion) {
+          if (await _aplicarMirrorQrVecino(houseSnap)) return;
         }
       }
       await cargarAccesosQR(true, true);
@@ -5024,10 +5095,20 @@ async function _refrescarQrVecinoSilencioso() {
 
 async function _recargarSoloVisitantes() {
   try {
+    if (state.mirrorQrKey && window.__lcRealtime && typeof window.__lcRealtime.leerQrHouse === "function") {
+      const snap = await window.__lcRealtime.leerQrHouse(state.mirrorQrKey, true);
+      if (await _aplicarMirrorQrVecino(snap)) return;
+    }
     const res = await apiQR({ action: "qrListarVisitantes", casa: state.casa, sessionToken: state.sessionToken });
     _qrState.visitantes = _deduplicarVisitantesQR(res.visitantes || []);
     renderQRVisitantes();
   } catch (err) {}
+}
+
+function _parseExpiraHnMsCliente(str) {
+  const m = String(str || "").trim().match(/^(\d{2})\/(\d{2})\/(\d{4})\s+(\d{2}):(\d{2})$/);
+  if (!m) return 0;
+  return Date.UTC(Number(m[3]), Number(m[2]) - 1, Number(m[1]), Number(m[4]) + 6, Number(m[5]), 0);
 }
 
 async function renderMiQRResidente() {
@@ -5047,18 +5128,22 @@ function renderQRVisitantes() {
     cont.innerHTML = `<div class="empty-state"><i class="fas fa-qrcode"></i><p>Sin QRs de visitantes. Crea uno nuevo con el botón +.</p></div>`;
     return;
   }
+  const ahoraMs = Date.now();
   cont.innerHTML = _qrState.visitantes.map(v => {
+    const expMs = Number(v.expiraEnMs) || _parseExpiraHnMsCliente(v.expira);
+    let estadoVis = String(v.estado || "Activo");
+    if (estadoVis === "Activo" && expMs > 0 && ahoraMs > expMs) estadoVis = "Vencido";
     let badge = "";
-    if (v.estado === "Activo") badge = '<span class="badge-estado aprobado">Activo</span>';
-    else if (v.estado === "Vencido") badge = '<span class="badge-estado pendiente">Vencido</span>';
-    else if (v.estado === "Usado") badge = '<span class="badge-estado rechazado">Usado</span>';
-    else if (v.estado === "Revocado") badge = '<span class="badge-estado rechazado">Revocado</span>';
+    if (estadoVis === "Activo") badge = '<span class="badge-estado aprobado">Activo</span>';
+    else if (estadoVis === "Vencido") badge = '<span class="badge-estado pendiente">Vencido</span>';
+    else if (estadoVis === "Usado") badge = '<span class="badge-estado rechazado">Usado</span>';
+    else if (estadoVis === "Revocado") badge = '<span class="badge-estado rechazado">Revocado</span>';
 
     const idEsc = escapeHtml(v.id);
     const btnStyle = 'padding:5px 10px; font-size:0.74rem;';
     const btnVer = `<button class="btn-lc btn-lc-info btn-lc-sm" style="${btnStyle}" onclick="verQRVisitante('${idEsc}')"><i class="fas fa-eye"></i> Ver Pase</button>`;
     const btnEditar = `<button class="btn-lc btn-lc-warning btn-lc-sm" style="${btnStyle}" onclick="abrirModalEditarQR('${idEsc}')"><i class="fas fa-edit"></i> Editar</button>`;
-    const btnDeshabilitar = v.estado === "Activo"
+    const btnDeshabilitar = estadoVis === "Activo"
       ? `<button class="btn-lc btn-lc-ghost btn-lc-sm" style="${btnStyle}" onclick="revocarQRVisitante('${idEsc}')"><i class="fas fa-ban"></i> Deshabilitar</button>`
       : "";
     const btnEliminar = `<button class="btn-lc btn-lc-danger btn-lc-sm" style="${btnStyle}" onclick="eliminarQRVisitante('${idEsc}')"><i class="fas fa-trash"></i> Eliminar</button>`;
@@ -5113,18 +5198,31 @@ async function crearQRVisitante() {
   const notas = document.getElementById("qrVisNotas").value.trim();
   if (!nombre) return Swal.fire("Falta nombre", "Ingresa el nombre del visitante.", "warning");
 
-  _qrState.procesando = true; showLoading("Creando QR...");
+  _qrState.procesando = true;
   const btn = document.getElementById("btnCrearQRVisitante"); const htmlOrig = btn.innerHTML;
   btn.disabled = true; btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Creando...';
   try {
-    const res = await apiQR({ action: "qrCrearVisitante", casa: state.casa, sessionToken: state.sessionToken, nombreVisitante: nombre, placa, cantidadPersonas: personas, duracionHoras: duracion, multiuso, notas });
+    const qrvKey = await _asegurarMirrorQrKey();
+    let res;
+    if (qrvKey && window.__lcRealtime && typeof window.__lcRealtime.crearVisitanteQr === "function") {
+      res = await window.__lcRealtime.crearVisitanteQr(qrvKey, state.casa, {
+        nombreVisitante: nombre,
+        placa,
+        cantidadPersonas: personas,
+        duracionHoras: duracion,
+        multiuso,
+        notas,
+        fallbackResidente: _qrState.miResidente || null
+      });
+    } else {
+      res = await apiQR({ action: "qrCrearVisitante", casa: state.casa, sessionToken: state.sessionToken, nombreVisitante: nombre, placa, cantidadPersonas: personas, duracionHoras: duracion, multiuso, notas });
+    }
     bootstrap.Modal.getInstance(document.getElementById("modalQRVisitante"))?.hide();
     _qrState.visitantes = _deduplicarVisitantesQR([res, ...(_qrState.visitantes || [])]);
     _ultimoQrMutationLocalMs = Date.now();
-    renderQRVisitantes(); hideLoading();
-    _emitirRealtime(["seguridad", "casa_" + state.casa], "qr_visitante", _versionLocal, state.casa);
+    renderQRVisitantes();
     verQRVisitante(res.id);
-  } catch (err) { hideLoading(); Swal.fire("Error", err.message, "error"); }
+  } catch (err) { Swal.fire("Error", err.message, "error"); }
   finally { _qrState.procesando = false; btn.disabled = false; btn.innerHTML = htmlOrig; }
 }
 
@@ -5163,20 +5261,34 @@ async function guardarEdicionQRVisitante() {
   const notas = document.getElementById("qrEditNotas").value.trim();
   if (!nombre) return Swal.fire("Falta nombre", "Ingresa el nombre del visitante.", "warning");
 
-  _qrState.procesando = true; showLoading("Guardando cambios...");
+  _qrState.procesando = true;
   const btn = document.getElementById("btnGuardarEdicionQR"); const htmlOrig = btn.innerHTML;
   btn.disabled = true; btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Guardando...';
   try {
-    const actualizado = await apiQR({ action: "qrEditarVisitante", casa: state.casa, sessionToken: state.sessionToken, id, nombreVisitante: nombre, placa, cantidadPersonas: personas, duracionHoras: duracion, multiuso, notas });
+    const qrvKey = await _asegurarMirrorQrKey();
+    let actualizado;
+    if (qrvKey && window.__lcRealtime && typeof window.__lcRealtime.editarVisitanteQr === "function") {
+      actualizado = await window.__lcRealtime.editarVisitanteQr(qrvKey, state.casa, id, {
+        nombreVisitante: nombre,
+        placa,
+        cantidadPersonas: personas,
+        duracionHoras: duracion,
+        multiuso,
+        notas,
+        fallbackItem: _qrState.qrEditActual,
+        fallbackResidente: _qrState.miResidente || null
+      });
+    } else {
+      actualizado = await apiQR({ action: "qrEditarVisitante", casa: state.casa, sessionToken: state.sessionToken, id, nombreVisitante: nombre, placa, cantidadPersonas: personas, duracionHoras: duracion, multiuso, notas });
+    }
     bootstrap.Modal.getInstance(document.getElementById("modalEditarQR"))?.hide();
     const idx = _qrState.visitantes.findIndex(x => String(x.id) === String(id));
     if (idx !== -1) _qrState.visitantes[idx] = actualizado;
     _qrState.visitantes = _deduplicarVisitantesQR(_qrState.visitantes);
     _ultimoQrMutationLocalMs = Date.now();
-    renderQRVisitantes(); hideLoading();
-    _emitirRealtime(["seguridad", "casa_" + state.casa], "qr_visitante", _versionLocal, state.casa);
-    Swal.fire({ icon: "success", title: "QR actualizado", timer: 1600, showConfirmButton: false });
-  } catch (err) { hideLoading(); Swal.fire("Error", err.message, "error"); }
+    renderQRVisitantes();
+    Swal.fire({ icon: "success", title: "QR actualizado", timer: 1300, showConfirmButton: false });
+  } catch (err) { Swal.fire("Error", err.message, "error"); }
   finally { _qrState.procesando = false; btn.disabled = false; btn.innerHTML = htmlOrig; }
 }
 
@@ -5184,14 +5296,21 @@ async function revocarQRVisitante(id) {
   if (_qrState.procesando) return;
   const conf = await Swal.fire({ title: "¿Deshabilitar este QR?", text: "El visitante ya no podrá ingresar con él.", icon: "warning", showCancelButton: true, confirmButtonColor: "#e74c3c", confirmButtonText: "Sí, deshabilitar", cancelButtonText: "Cancelar" });
   if (!conf.isConfirmed) return;
-  _qrState.procesando = true; showLoading("Deshabilitando...");
+  _qrState.procesando = true;
   try {
-    await apiQR({ action: "qrRevocarVisitante", casa: state.casa, sessionToken: state.sessionToken, id });
+    const qrvKey = await _asegurarMirrorQrKey();
+    const vActual = _qrState.visitantes.find(x => String(x.id) === String(id));
+    if (qrvKey && window.__lcRealtime && typeof window.__lcRealtime.revocarVisitanteQr === "function") {
+      await window.__lcRealtime.revocarVisitanteQr(qrvKey, state.casa, id, vActual || null);
+      if (vActual) vActual.estado = "Revocado";
+    } else {
+      await apiQR({ action: "qrRevocarVisitante", casa: state.casa, sessionToken: state.sessionToken, id });
+      await _recargarSoloVisitantes();
+    }
     _ultimoQrMutationLocalMs = Date.now();
-    await _recargarSoloVisitantes(); hideLoading();
-    _emitirRealtime(["seguridad", "casa_" + state.casa], "qr_visitante", _versionLocal, state.casa);
-    Swal.fire({ icon: "success", title: "Deshabilitado", timer: 1500, showConfirmButton: false });
-  } catch (err) { hideLoading(); Swal.fire("Error", err.message, "error"); }
+    renderQRVisitantes();
+    Swal.fire({ icon: "success", title: "Deshabilitado", timer: 1300, showConfirmButton: false });
+  } catch (err) { Swal.fire("Error", err.message, "error"); }
   finally { _qrState.procesando = false; }
 }
 
@@ -5201,15 +5320,19 @@ async function eliminarQRVisitante(id) {
   if (!v) return;
   const conf = await Swal.fire({ title: "¿Eliminar este QR?", html: `Se eliminará permanentemente el QR de <strong>${escapeHtml(v.nombreVisitante)}</strong>.<br><small style="color:#7f8c8d;">Esta acción no se puede deshacer.</small>`, icon: "warning", showCancelButton: true, confirmButtonColor: "#e74c3c", confirmButtonText: "Sí, eliminar", cancelButtonText: "Cancelar" });
   if (!conf.isConfirmed) return;
-  _qrState.procesando = true; showLoading("Eliminando...");
+  _qrState.procesando = true;
   try {
-    await apiQR({ action: "qrEliminarVisitante", casa: state.casa, sessionToken: state.sessionToken, id });
+    const qrvKey = await _asegurarMirrorQrKey();
+    if (qrvKey && window.__lcRealtime && typeof window.__lcRealtime.eliminarVisitanteQr === "function") {
+      await window.__lcRealtime.eliminarVisitanteQr(qrvKey, state.casa, id, v.token || "");
+    } else {
+      await apiQR({ action: "qrEliminarVisitante", casa: state.casa, sessionToken: state.sessionToken, id });
+    }
     _qrState.visitantes = _qrState.visitantes.filter(x => String(x.id) !== String(id));
     _ultimoQrMutationLocalMs = Date.now();
-    renderQRVisitantes(); hideLoading();
-    _emitirRealtime(["seguridad", "casa_" + state.casa], "qr_visitante", _versionLocal, state.casa);
-    Swal.fire({ icon: "success", title: "Eliminado", timer: 1500, showConfirmButton: false });
-  } catch (err) { hideLoading(); Swal.fire("Error", err.message, "error"); }
+    renderQRVisitantes();
+    Swal.fire({ icon: "success", title: "Eliminado", timer: 1300, showConfirmButton: false });
+  } catch (err) { Swal.fire("Error", err.message, "error"); }
   finally { _qrState.procesando = false; }
 }
 
@@ -5217,18 +5340,22 @@ async function regenerarMiQRResidente() {
   if (_qrState.procesando) return;
   const conf = await Swal.fire({ title: "¿Regenerar tu QR?", text: "El QR anterior dejará de funcionar. Deberás compartir el nuevo con tus familiares.", icon: "warning", showCancelButton: true, confirmButtonColor: "#f39c12", confirmButtonText: "Sí, regenerar", cancelButtonText: "Cancelar" });
   if (!conf.isConfirmed) return;
-  _qrState.procesando = true; _qrLoaderVisible(true); showLoading("Regenerando QR...");
+  _qrState.procesando = true; _qrLoaderVisible(true);
   try {
-    const nuevoResidente = await apiQR({ action: "qrRegenerarResidente", casa: state.casa, sessionToken: state.sessionToken });
+    const qrvKey = await _asegurarMirrorQrKey();
+    let nuevoResidente;
+    if (qrvKey && window.__lcRealtime && typeof window.__lcRealtime.regenerarResidenteQr === "function") {
+      nuevoResidente = await window.__lcRealtime.regenerarResidenteQr(qrvKey, state.casa, _qrState.miResidente ? _qrState.miResidente.token : "");
+    } else {
+      nuevoResidente = await apiQR({ action: "qrRegenerarResidente", casa: state.casa, sessionToken: state.sessionToken });
+    }
     _qrState.miResidente = nuevoResidente;
     _ultimoQrMutationLocalMs = Date.now();
     const qrDataUrl = await _generarQRDataUrl(nuevoResidente.token);
     await guardarSesionDB("qr_residente_" + state.casa, { residente: nuevoResidente, qrDataUrl, mirrorQrKey: state.mirrorQrKey || null });
     await renderMiQRResidente();
-    hideLoading();
-    _emitirRealtime(["seguridad", "casa_" + state.casa], "qr_residente", _versionLocal, state.casa);
-    Swal.fire({ icon: "success", title: "QR actualizado", timer: 1500, showConfirmButton: false });
-  } catch (err) { hideLoading(); _qrLoaderVisible(false); Swal.fire("Error", err.message, "error"); }
+    Swal.fire({ icon: "success", title: "QR actualizado", timer: 1300, showConfirmButton: false });
+  } catch (err) { _qrLoaderVisible(false); Swal.fire("Error", err.message, "error"); }
   finally { _qrState.procesando = false; }
 }
 
@@ -5236,12 +5363,18 @@ async function limpiarHistorialQR() {
   if (_qrState.procesando) return;
   const conf = await Swal.fire({ title: "¿Limpiar el historial?", html: "Se eliminarán <strong>todos los accesos registrados</strong> de tu casa.<br><small style='color:#7f8c8d;'>Esto no afecta a los QRs activos.</small>", icon: "warning", showCancelButton: true, confirmButtonColor: "#e74c3c", confirmButtonText: "Sí, limpiar", cancelButtonText: "Cancelar" });
   if (!conf.isConfirmed) return;
-  _qrState.procesando = true; showLoading("Limpiando...");
+  _qrState.procesando = true;
   try {
-    const res = await apiQR({ action: "qrLimpiarHistorial", casa: state.casa, sessionToken: state.sessionToken });
-    _qrState.historial = []; renderHistorialQR(); hideLoading();
-    Swal.fire({ icon: "success", title: "Historial limpiado", text: `${res.eliminados || 0} registros eliminados.`, timer: 2000, showConfirmButton: false });
-  } catch (err) { hideLoading(); Swal.fire("Error", err.message, "error"); }
+    const qrvKey = await _asegurarMirrorQrKey();
+    let res;
+    if (qrvKey && window.__lcRealtime && typeof window.__lcRealtime.limpiarHistorialQr === "function") {
+      res = await window.__lcRealtime.limpiarHistorialQr(qrvKey);
+    } else {
+      res = await apiQR({ action: "qrLimpiarHistorial", casa: state.casa, sessionToken: state.sessionToken });
+    }
+    _qrState.historial = []; renderHistorialQR();
+    Swal.fire({ icon: "success", title: "Historial limpiado", text: `${res.eliminados || 0} registros eliminados.`, timer: 1800, showConfirmButton: false });
+  } catch (err) { Swal.fire("Error", err.message, "error"); }
   finally { _qrState.procesando = false; }
 }
 
@@ -6100,7 +6233,7 @@ console.log("La Concordia - App v31 cargada");
 
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/11.4.0/firebase-app.js";
-import { initializeFirestore, doc, getDoc, getDocFromServer, setDoc, onSnapshot, serverTimestamp } from "https://www.gstatic.com/firebasejs/11.4.0/firebase-firestore.js";
+import { initializeFirestore, doc, getDoc, getDocFromServer, setDoc, deleteDoc, writeBatch, runTransaction, onSnapshot, serverTimestamp } from "https://www.gstatic.com/firebasejs/11.4.0/firebase-firestore.js";
 
 const firebaseConfig = {
   projectId: "gen-lang-client-0303805292",
@@ -6314,31 +6447,388 @@ function subscribeMirrorDoc(snapId, onDocData) {
   return unsub;
 }
 
+function isValidQrHouseKey(id) {
+  return /^qrv_[a-f0-9]{32}$/.test(String(id || ""));
+}
+
+function _parseFechaHnMs(str) {
+  const m = String(str || "").trim().match(/^(\d{2})\/(\d{2})\/(\d{4})\s+(\d{2}):(\d{2})$/);
+  if (!m) return 0;
+  return Date.UTC(Number(m[3]), Number(m[2]) - 1, Number(m[1]), Number(m[4]) + 6, Number(m[5]), 0);
+}
+
+function _formatFechaHn(ms) {
+  try {
+    const parts = new Intl.DateTimeFormat("es-HN", {
+      timeZone: "America/Tegucigalpa",
+      day: "2-digit", month: "2-digit", year: "numeric",
+      hour: "2-digit", minute: "2-digit", hour12: false
+    }).formatToParts(new Date(ms));
+    const map = {};
+    parts.forEach(p => { map[p.type] = p.value; });
+    return `${map.day}/${map.month}/${map.year} ${map.hour}:${map.minute}`;
+  } catch (e) {
+    const d = new Date(ms);
+    return `${String(d.getDate()).padStart(2,"0")}/${String(d.getMonth()+1).padStart(2,"0")}/${d.getFullYear()} ${String(d.getHours()).padStart(2,"0")}:${String(d.getMinutes()).padStart(2,"0")}`;
+  }
+}
+
+function _generarTokenQr(pref) {
+  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  const bytes = new Uint8Array(8);
+  crypto.getRandomValues(bytes);
+  let out = "";
+  for (let i = 0; i < 8; i++) out += chars[bytes[i] % chars.length];
+  return "LC" + pref + "-" + out;
+}
+
+function _generarIdQrLocal() {
+  return "QR-" + Date.now() + "-" + Math.random().toString(36).slice(2, 8).toUpperCase();
+}
+
+function _normVisitanteEntry(v) {
+  const est = ["Activo", "Vencido", "Usado", "Revocado"].includes(String(v && v.estado)) ? String(v.estado) : "Activo";
+  return {
+    id: String((v && v.id) || _generarIdQrLocal()).slice(0, 80),
+    token: String((v && v.token) || "").trim().toUpperCase(),
+    nombreVisitante: String((v && v.nombreVisitante) || "").trim().slice(0, 100),
+    placa: String((v && v.placa) || "").trim().toUpperCase().slice(0, 20),
+    cantidadPersonas: Math.max(1, Math.min(50, Math.floor(Number(v && v.cantidadPersonas) || 1))),
+    notas: String((v && v.notas) || "").trim().slice(0, 300),
+    creadoEn: String((v && v.creadoEn) || "").slice(0, 40),
+    expira: String((v && v.expira) || "").slice(0, 40),
+    creadoEnMs: Math.max(0, Math.floor(Number(v && v.creadoEnMs) || _parseFechaHnMs(v && v.creadoEn))),
+    expiraEnMs: Math.max(0, Math.floor(Number(v && v.expiraEnMs) || _parseFechaHnMs(v && v.expira))),
+    usosMax: Math.max(0, Math.min(100, Math.floor(Number(v && v.usosMax) || 0))),
+    usosActuales: Math.max(0, Math.min(1000, Math.floor(Number(v && v.usosActuales) || 0))),
+    estado: est
+  };
+}
+
+function _normResidenteEntry(r, casaNorm) {
+  return {
+    casa: casaNorm,
+    token: String((r && r.token) || "").trim().toUpperCase(),
+    activo: !(r && r.activo === false),
+    creadoEn: String((r && r.creadoEn) || _formatFechaHn(Date.now())).slice(0, 40)
+  };
+}
+
+function _buildTokenDoc(entry, tipo, casaNorm, qrvKey) {
+  const isRes = tipo === "residente";
+  return {
+    id: isRes ? ("RES_" + casaNorm) : String(entry.id),
+    token: String(entry.token),
+    tipo,
+    casa: casaNorm,
+    qrvKey: isValidQrHouseKey(qrvKey) ? qrvKey : "",
+    nombreVisitante: isRes ? "" : String(entry.nombreVisitante || "").slice(0, 100),
+    placa: isRes ? "" : String(entry.placa || "").slice(0, 20),
+    cantidadPersonas: isRes ? 1 : Math.max(1, Math.min(50, Math.floor(Number(entry.cantidadPersonas) || 1))),
+    notas: isRes ? "" : String(entry.notas || "").slice(0, 300),
+    creadoEn: String(entry.creadoEn || "").slice(0, 40),
+    expira: isRes ? "" : String(entry.expira || "").slice(0, 40),
+    creadoEnMs: Math.max(0, Math.floor(Number(entry.creadoEnMs) || _parseFechaHnMs(entry.creadoEn))),
+    expiraEnMs: isRes ? 0 : Math.max(0, Math.floor(Number(entry.expiraEnMs) || _parseFechaHnMs(entry.expira))),
+    usosMax: isRes ? 0 : Math.max(0, Math.min(100, Math.floor(Number(entry.usosMax) || 0))),
+    usosActuales: isRes ? 0 : Math.max(0, Math.min(1000, Math.floor(Number(entry.usosActuales) || 0))),
+    estado: isRes ? (entry.activo === false ? "Revocado" : "Activo") : String(entry.estado || "Activo"),
+    updatedAt: serverTimestamp()
+  };
+}
+
+async function leerQrHouse(qrvKey, desdeServidor = false) {
+  if (!isValidQrHouseKey(qrvKey)) return { exists: false };
+  try {
+    const ref = doc(db, "qr_houses", qrvKey);
+    const snap = desdeServidor ? await getDocFromServer(ref) : await getDoc(ref);
+    if (!snap.exists()) return { exists: false };
+    const d = snap.data() || {};
+    const verMs = d.updatedAt && typeof d.updatedAt.toMillis === "function" ? d.updatedAt.toMillis() : Date.now();
+    return {
+      exists: true,
+      snapId: d.snapId || qrvKey,
+      kind: "qr_house",
+      dataVersion: String(verMs),
+      payload: {
+        casa: d.casa || "",
+        residente: d.residente || null,
+        visitantes: Array.isArray(d.visitantes) ? d.visitantes : [],
+        accesos: Array.isArray(d.accesos) ? d.accesos : []
+      }
+    };
+  } catch (e) {
+    return { exists: false };
+  }
+}
+
+async function sembrarQrHouseDesdeDatos(qrvKey, casa, residente, visitantes = [], accesos = []) {
+  const casaNorm = sanitizeCasa(casa);
+  if (!isValidQrHouseKey(qrvKey) || !casaNorm || !residente || !/^LCR-[A-Z0-9]{4,16}$/.test(String(residente.token || ""))) return false;
+  try {
+    const houseRef = doc(db, "qr_houses", qrvKey);
+    const cur = await getDocFromServer(houseRef);
+    if (cur.exists()) return true;
+    const resObj = _normResidenteEntry(residente, casaNorm);
+    const visList = (Array.isArray(visitantes) ? visitantes : []).slice(0, 100).map(_normVisitanteEntry);
+    const accList = (Array.isArray(accesos) ? accesos : []).slice(0, 100);
+    const batch = writeBatch(db);
+    batch.set(houseRef, {
+      snapId: qrvKey,
+      casa: casaNorm,
+      residente: resObj,
+      visitantes: visList,
+      accesos: accList,
+      updatedAt: serverTimestamp()
+    });
+    batch.set(doc(db, "qr_tokens", resObj.token), _buildTokenDoc(resObj, "residente", casaNorm, qrvKey));
+    visList.slice(0, 80).forEach(v => {
+      if (/^LCV-[A-Z0-9]{4,16}$/.test(v.token)) {
+        batch.set(doc(db, "qr_tokens", v.token), _buildTokenDoc(v, "visitante", casaNorm, qrvKey));
+      }
+    });
+    await batch.commit();
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+
+async function crearVisitanteQr(qrvKey, casa, datos) {
+  const casaNorm = sanitizeCasa(casa);
+  if (!isValidQrHouseKey(qrvKey) || !casaNorm) throw new Error("Llave de casa inválida.");
+  const ahoraMs = Date.now();
+  const durHoras = Math.max(0.5, Number(datos.duracionHoras) || 8);
+  const expiraMs = Math.floor(ahoraMs + durHoras * 60 * 60 * 1000);
+  const entry = _normVisitanteEntry({
+    id: _generarIdQrLocal(),
+    token: _generarTokenQr("V"),
+    nombreVisitante: datos.nombreVisitante,
+    placa: datos.placa || "",
+    cantidadPersonas: datos.cantidadPersonas || 1,
+    notas: datos.notas || "",
+    creadoEn: _formatFechaHn(ahoraMs),
+    expira: _formatFechaHn(expiraMs),
+    creadoEnMs: ahoraMs,
+    expiraEnMs: expiraMs,
+    usosMax: datos.multiuso ? 0 : 1,
+    usosActuales: 0,
+    estado: "Activo"
+  });
+  const houseRef = doc(db, "qr_houses", qrvKey);
+  const tokenRef = doc(db, "qr_tokens", entry.token);
+  await runTransaction(db, async (tx) => {
+    const houseSnap = await tx.get(houseRef);
+    const hd = houseSnap.exists() ? (houseSnap.data() || {}) : {};
+    const prevVis = Array.isArray(hd.visitantes) ? hd.visitantes : [];
+    const nextVis = [entry, ...prevVis].slice(0, 100);
+    const resObj = _normResidenteEntry(hd.residente || datos.fallbackResidente || { token: _generarTokenQr("R"), activo: true }, casaNorm);
+    const nextAcc = Array.isArray(hd.accesos) ? hd.accesos.slice(0, 100) : [];
+    tx.set(tokenRef, _buildTokenDoc(entry, "visitante", casaNorm, qrvKey));
+    if (houseSnap.exists()) {
+      tx.update(houseRef, { visitantes: nextVis, updatedAt: serverTimestamp() });
+    } else {
+      tx.set(houseRef, { snapId: qrvKey, casa: casaNorm, residente: resObj, visitantes: nextVis, accesos: nextAcc, updatedAt: serverTimestamp() });
+    }
+  });
+  return Object.assign({ casa: casaNorm }, entry);
+}
+
+async function editarVisitanteQr(qrvKey, casa, id, datos) {
+  const casaNorm = sanitizeCasa(casa);
+  if (!isValidQrHouseKey(qrvKey) || !casaNorm) throw new Error("Llave de casa inválida.");
+  const ahoraMs = Date.now();
+  const durHoras = Math.max(0.5, Number(datos.duracionHoras) || 8);
+  const expiraMs = Math.floor(ahoraMs + durHoras * 60 * 60 * 1000);
+  const houseRef = doc(db, "qr_houses", qrvKey);
+  let actualizadoOut = null;
+
+  await runTransaction(db, async (tx) => {
+    const houseSnap = await tx.get(houseRef);
+    const hd = houseSnap.exists() ? (houseSnap.data() || {}) : {};
+    const prevVis = Array.isArray(hd.visitantes) ? hd.visitantes.slice() : [];
+    let idx = prevVis.findIndex(x => String(x && x.id) === String(id));
+    let curItem = idx !== -1 ? prevVis[idx] : (datos.fallbackItem || null);
+    if (!curItem || !curItem.token) throw new Error("QR no encontrado.");
+    const tokRef = doc(db, "qr_tokens", String(curItem.token).trim().toUpperCase());
+    const tokSnap = await tx.get(tokRef);
+
+    const estadoPrev = String(curItem.estado || "");
+    const nuevosUsos = estadoPrev !== "Activo" ? 0 : Math.max(0, Math.floor(Number(curItem.usosActuales) || 0));
+    actualizadoOut = _normVisitanteEntry({
+      ...curItem,
+      nombreVisitante: datos.nombreVisitante,
+      placa: datos.placa || "",
+      cantidadPersonas: datos.cantidadPersonas || 1,
+      notas: datos.notas || "",
+      expira: _formatFechaHn(expiraMs),
+      expiraEnMs: expiraMs,
+      usosMax: datos.multiuso ? 0 : 1,
+      usosActuales: nuevosUsos,
+      estado: "Activo"
+    });
+    if (idx !== -1) prevVis[idx] = actualizadoOut;
+    else prevVis.unshift(actualizadoOut);
+
+    const resObj = _normResidenteEntry(hd.residente || datos.fallbackResidente || { token: _generarTokenQr("R"), activo: true }, casaNorm);
+    const nextAcc = Array.isArray(hd.accesos) ? hd.accesos.slice(0, 100) : [];
+
+    if (tokSnap.exists()) {
+      tx.update(tokRef, {
+        qrvKey,
+        nombreVisitante: actualizadoOut.nombreVisitante,
+        placa: actualizadoOut.placa,
+        cantidadPersonas: actualizadoOut.cantidadPersonas,
+        notas: actualizadoOut.notas,
+        expira: actualizadoOut.expira,
+        expiraEnMs: actualizadoOut.expiraEnMs,
+        usosMax: actualizadoOut.usosMax,
+        usosActuales: actualizadoOut.usosActuales,
+        estado: "Activo",
+        updatedAt: serverTimestamp()
+      });
+    } else {
+      tx.set(tokRef, _buildTokenDoc(actualizadoOut, "visitante", casaNorm, qrvKey));
+    }
+
+    if (houseSnap.exists()) {
+      tx.update(houseRef, { visitantes: prevVis.slice(0, 100), updatedAt: serverTimestamp() });
+    } else {
+      tx.set(houseRef, { snapId: qrvKey, casa: casaNorm, residente: resObj, visitantes: prevVis.slice(0, 100), accesos: nextAcc, updatedAt: serverTimestamp() });
+    }
+  });
+  return Object.assign({ casa: casaNorm }, actualizadoOut);
+}
+
+async function revocarVisitanteQr(qrvKey, casa, id, fallbackItem = null) {
+  const casaNorm = sanitizeCasa(casa);
+  if (!isValidQrHouseKey(qrvKey) || !casaNorm) throw new Error("Llave de casa inválida.");
+  const houseRef = doc(db, "qr_houses", qrvKey);
+  await runTransaction(db, async (tx) => {
+    const houseSnap = await tx.get(houseRef);
+    const hd = houseSnap.exists() ? (houseSnap.data() || {}) : {};
+    const prevVis = Array.isArray(hd.visitantes) ? hd.visitantes.slice() : [];
+    const idx = prevVis.findIndex(x => String(x && x.id) === String(id));
+    const target = idx !== -1 ? prevVis[idx] : fallbackItem;
+    if (!target || !target.token) throw new Error("QR no encontrado.");
+    const tokStr = String(target.token).trim().toUpperCase();
+    const tokRef = doc(db, "qr_tokens", tokStr);
+    const tokSnap = await tx.get(tokRef);
+    const updatedItem = _normVisitanteEntry({ ...target, estado: "Revocado" });
+    if (idx !== -1) prevVis[idx] = updatedItem;
+
+    if (tokSnap.exists()) {
+      tx.update(tokRef, { estado: "Revocado", updatedAt: serverTimestamp() });
+    } else {
+      tx.set(tokRef, _buildTokenDoc(updatedItem, "visitante", casaNorm, qrvKey));
+    }
+    if (houseSnap.exists()) {
+      tx.update(houseRef, { visitantes: prevVis.slice(0, 100), updatedAt: serverTimestamp() });
+    }
+  });
+  return { mensaje: "QR revocado." };
+}
+
+async function eliminarVisitanteQr(qrvKey, casa, id, fallbackToken = "") {
+  const casaNorm = sanitizeCasa(casa);
+  if (!isValidQrHouseKey(qrvKey) || !casaNorm) throw new Error("Llave de casa inválida.");
+  const houseRef = doc(db, "qr_houses", qrvKey);
+  await runTransaction(db, async (tx) => {
+    const houseSnap = await tx.get(houseRef);
+    const hd = houseSnap.exists() ? (houseSnap.data() || {}) : {};
+    const prevVis = Array.isArray(hd.visitantes) ? hd.visitantes : [];
+    const target = prevVis.find(x => String(x && x.id) === String(id));
+    const tokStr = String((target && target.token) || fallbackToken || "").trim().toUpperCase();
+    const nextVis = prevVis.filter(x => String(x && x.id) !== String(id));
+    if (houseSnap.exists()) {
+      tx.update(houseRef, { visitantes: nextVis.slice(0, 100), updatedAt: serverTimestamp() });
+    }
+    if (/^LCV-[A-Z0-9]{4,16}$/.test(tokStr)) {
+      tx.delete(doc(db, "qr_tokens", tokStr));
+    }
+  });
+  return { mensaje: "QR eliminado." };
+}
+
+async function regenerarResidenteQr(qrvKey, casa, prevTokenFallback = "") {
+  const casaNorm = sanitizeCasa(casa);
+  if (!isValidQrHouseKey(qrvKey) || !casaNorm) throw new Error("Llave de casa inválida.");
+  const ahoraMs = Date.now();
+  const nuevoResidente = _normResidenteEntry({
+    casa: casaNorm,
+    token: _generarTokenQr("R"),
+    activo: true,
+    creadoEn: _formatFechaHn(ahoraMs)
+  }, casaNorm);
+  const houseRef = doc(db, "qr_houses", qrvKey);
+  await runTransaction(db, async (tx) => {
+    const houseSnap = await tx.get(houseRef);
+    const hd = houseSnap.exists() ? (houseSnap.data() || {}) : {};
+    const oldTok = String((hd.residente && hd.residente.token) || prevTokenFallback || "").trim().toUpperCase();
+    const oldTokRef = /^LCR-[A-Z0-9]{4,16}$/.test(oldTok) ? doc(db, "qr_tokens", oldTok) : null;
+    const oldTokSnap = oldTokRef ? await tx.get(oldTokRef) : null;
+
+    if (oldTokRef && oldTokSnap && oldTokSnap.exists()) {
+      tx.update(oldTokRef, { estado: "Revocado", updatedAt: serverTimestamp() });
+    } else if (oldTokRef) {
+      tx.set(oldTokRef, _buildTokenDoc({ casa: casaNorm, token: oldTok, activo: false, creadoEn: "" }, "residente", casaNorm, qrvKey));
+    }
+    tx.set(doc(db, "qr_tokens", nuevoResidente.token), _buildTokenDoc(nuevoResidente, "residente", casaNorm, qrvKey));
+    if (houseSnap.exists()) {
+      tx.update(houseRef, { residente: nuevoResidente, updatedAt: serverTimestamp() });
+    } else {
+      tx.set(houseRef, { snapId: qrvKey, casa: casaNorm, residente: nuevoResidente, visitantes: [], accesos: [], updatedAt: serverTimestamp() });
+    }
+  });
+  return nuevoResidente;
+}
+
+async function limpiarHistorialQr(qrvKey) {
+  if (!isValidQrHouseKey(qrvKey)) throw new Error("Llave de casa inválida.");
+  const houseRef = doc(db, "qr_houses", qrvKey);
+  let eliminados = 0;
+  await runTransaction(db, async (tx) => {
+    const houseSnap = await tx.get(houseRef);
+    if (!houseSnap.exists()) return;
+    const hd = houseSnap.data() || {};
+    const acc = Array.isArray(hd.accesos) ? hd.accesos : [];
+    eliminados = acc.length;
+    if (eliminados > 0) {
+      tx.update(houseRef, { accesos: [], updatedAt: serverTimestamp() });
+    }
+  });
+  return { eliminados };
+}
+
 function activarQrVecino(qrvKey) {
-  if (!isAllowedSnapId(qrvKey)) return;
+  if (!isValidQrHouseKey(qrvKey)) return;
   if (activeQrSnapId === qrvKey && qrUnsubscriber) return;
   if (qrUnsubscriber) { try { qrUnsubscriber(); } catch (e) {} qrUnsubscriber = null; }
   activeQrSnapId = qrvKey;
   let inicializado = false;
-  qrUnsubscriber = onSnapshot(doc(db, "mirror_snapshots", qrvKey), (snap) => {
+  qrUnsubscriber = onSnapshot(doc(db, "qr_houses", qrvKey), (snap) => {
     if (!snap.exists()) {
       inicializado = true;
       return;
     }
     const d = snap.data() || {};
+    const verMs = d.updatedAt && typeof d.updatedAt.toMillis === "function" ? d.updatedAt.toMillis() : Date.now();
     const parsed = {
       exists: true,
       snapId: d.snapId || qrvKey,
-      kind: d.kind || "qr_vecino",
-      dataVersion: String(d.dataVersion || "0"),
-      payload: d.payload || {}
+      kind: "qr_house",
+      dataVersion: String(verMs),
+      payload: {
+        casa: d.casa || "",
+        residente: d.residente || null,
+        visitantes: Array.isArray(d.visitantes) ? d.visitantes : [],
+        accesos: Array.isArray(d.accesos) ? d.accesos : []
+      }
     };
     qrMirrorActive = true;
     if (!inicializado) {
       inicializado = true;
-      if (parsed.dataVersion) {
-        mirrorQueue = mirrorQueue.then(() => window.__lcOnMirrorUpdate("qr_vecino", { qrvSnap: parsed })).catch(() => {});
-      }
+      mirrorQueue = mirrorQueue.then(() => window.__lcOnMirrorUpdate("qr_vecino", { qrvSnap: parsed })).catch(() => {});
       return;
     }
     mirrorQueue = mirrorQueue.then(() => window.__lcOnMirrorUpdate("qr_vecino", { qrvSnap: parsed })).catch(() => {});
@@ -6440,6 +6930,14 @@ window.__lcRealtime = {
   emitir,
   leerSnapshot,
   leerAdminSnapshot,
+  leerQrHouse,
+  sembrarQrHouseDesdeDatos,
+  crearVisitanteQr,
+  editarVisitanteQr,
+  revocarVisitanteQr,
+  eliminarVisitanteQr,
+  regenerarResidenteQr,
+  limpiarHistorialQr,
   esMirrorActivo: () => mirrorActive,
   esQrMirrorActivo: () => qrMirrorActive
 };

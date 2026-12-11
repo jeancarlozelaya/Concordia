@@ -327,6 +327,86 @@ service cloud.firestore {
         data.updatedAt is timestamp;
     }
 
+    function isValidQrHouseKey(id) {
+      return id is string && id.size() == 36 && id.matches('^qrv_[a-f0-9]{32}$');
+    }
+
+    function isValidQrBoothKey(id) {
+      return id is string && id.size() == 36 && id.matches('^seg_[a-f0-9]{32}$');
+    }
+
+    function isValidQrTokenId(id) {
+      return id is string && id.size() >= 8 && id.size() <= 24 && id.matches('^LC[RV]-[A-Z0-9]{4,16}$');
+    }
+
+    function isValidQrHouse(data, qrvKey) {
+      return data.keys().hasAll(['snapId', 'casa', 'residente', 'visitantes', 'accesos', 'updatedAt']) &&
+        data.keys().hasOnly(['snapId', 'casa', 'residente', 'visitantes', 'accesos', 'updatedAt']) &&
+        data.snapId is string && data.snapId == qrvKey &&
+        isValidCasaId(data.casa) && data.casa != 'COLONIA' &&
+        data.residente is map &&
+        data.residente.keys().hasAll(['casa', 'token', 'activo', 'creadoEn']) &&
+        data.residente.keys().hasOnly(['casa', 'token', 'activo', 'creadoEn']) &&
+        data.residente.casa is string && data.residente.casa == data.casa &&
+        data.residente.token is string && data.residente.token.size() >= 8 && data.residente.token.size() <= 24 &&
+        data.residente.token.matches('^LCR-[A-Z0-9]{4,16}$') &&
+        data.residente.activo is bool &&
+        data.residente.creadoEn is string && data.residente.creadoEn.size() <= 40 &&
+        data.visitantes is list && data.visitantes.size() <= 100 &&
+        (data.visitantes.size() == 0 || (
+          data.visitantes[0] is map &&
+          data.visitantes[0].keys().hasAll(['id', 'token', 'nombreVisitante', 'estado'])
+        )) &&
+        data.accesos is list && data.accesos.size() <= 100 &&
+        (data.accesos.size() == 0 || (
+          data.accesos[0] is map &&
+          data.accesos[0].keys().hasAll(['fecha', 'tipo', 'resultado', 'guardia'])
+        )) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidQrTokenDoc(data, tok) {
+      return data.keys().hasAll([
+          'id', 'token', 'tipo', 'casa', 'qrvKey', 'nombreVisitante', 'placa',
+          'cantidadPersonas', 'notas', 'creadoEn', 'expira', 'creadoEnMs',
+          'expiraEnMs', 'usosMax', 'usosActuales', 'estado', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'token', 'tipo', 'casa', 'qrvKey', 'nombreVisitante', 'placa',
+          'cantidadPersonas', 'notas', 'creadoEn', 'expira', 'creadoEnMs',
+          'expiraEnMs', 'usosMax', 'usosActuales', 'estado', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        data.token is string && data.token == tok &&
+        data.tipo in ['residente', 'visitante'] &&
+        isValidCasaId(data.casa) && data.casa != 'COLONIA' &&
+        data.qrvKey is string && (data.qrvKey == '' || isValidQrHouseKey(data.qrvKey)) &&
+        data.nombreVisitante is string && data.nombreVisitante.size() <= 100 &&
+        data.placa is string && data.placa.size() <= 20 &&
+        data.cantidadPersonas is int && data.cantidadPersonas >= 1 && data.cantidadPersonas <= 50 &&
+        data.notas is string && data.notas.size() <= 300 &&
+        data.creadoEn is string && data.creadoEn.size() <= 40 &&
+        data.expira is string && data.expira.size() <= 40 &&
+        data.creadoEnMs is int && data.creadoEnMs >= 0 &&
+        data.expiraEnMs is int && data.expiraEnMs >= 0 &&
+        data.usosMax is int && data.usosMax >= 0 && data.usosMax <= 100 &&
+        data.usosActuales is int && data.usosActuales >= 0 && data.usosActuales <= 1000 &&
+        data.estado in ['Activo', 'Vencido', 'Usado', 'Revocado'] &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidQrBooth(data, segKey) {
+      return data.keys().hasAll(['snapId', 'registros', 'updatedAt']) &&
+        data.keys().hasOnly(['snapId', 'registros', 'updatedAt']) &&
+        data.snapId is string && data.snapId == segKey &&
+        data.registros is list && data.registros.size() <= 40 &&
+        (data.registros.size() == 0 || (
+          data.registros[0] is map &&
+          data.registros[0].keys().hasAll(['id', 'token', 'casa', 'tipo', 'fechaHora', 'guardia', 'resultado'])
+        )) &&
+        data.updatedAt is timestamp;
+    }
+
     // =========================================================================
     // STARTUP CONNECTION PROBE
     // =========================================================================
@@ -643,6 +723,58 @@ service cloud.firestore {
         incoming().kind == existing().kind &&
         incoming().updatedAt == request.time &&
         hasValidMirrorWriteGate(snapId);
+      allow delete: if false;
+    }
+
+    // =========================================================================
+    // DIRECT FIRESTORE QR STORAGE (Capability-keyed / token-keyed, zero list)
+    // =========================================================================
+    match /qr_houses/{qrvKey} {
+      allow get: if isValidQrHouseKey(qrvKey);
+      allow list: if false;
+      allow create: if isValidQrHouseKey(qrvKey) &&
+        isValidQrHouse(incoming(), qrvKey) &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidQrHouseKey(qrvKey) &&
+        isValidQrHouse(incoming(), qrvKey) &&
+        incoming().snapId == existing().snapId &&
+        incoming().casa == existing().casa &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['residente', 'visitantes', 'accesos', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    match /qr_tokens/{token} {
+      allow get: if isValidQrTokenId(token);
+      allow list: if false;
+      allow create: if isValidQrTokenId(token) &&
+        isValidQrTokenDoc(incoming(), token) &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidQrTokenId(token) &&
+        isValidQrTokenDoc(incoming(), token) &&
+        incoming().token == existing().token &&
+        incoming().id == existing().id &&
+        incoming().tipo == existing().tipo &&
+        incoming().casa == existing().casa &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'qrvKey', 'nombreVisitante', 'placa', 'cantidadPersonas', 'notas',
+          'expira', 'expiraEnMs', 'usosMax', 'usosActuales', 'estado', 'updatedAt'
+        ]);
+      allow delete: if isValidQrTokenId(token);
+    }
+
+    match /qr_booth/{segKey} {
+      allow get: if isValidQrBoothKey(segKey);
+      allow list: if false;
+      allow create: if isValidQrBoothKey(segKey) &&
+        isValidQrBooth(incoming(), segKey) &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidQrBoothKey(segKey) &&
+        isValidQrBooth(incoming(), segKey) &&
+        incoming().snapId == existing().snapId &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['registros', 'updatedAt']);
       allow delete: if false;
     }
   }

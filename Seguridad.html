@@ -837,15 +837,19 @@ function validarManual() {
 let _ultimoValidarLocalMs = 0;
 let _ultimoSegOptimisticMs = 0;
 let _ultimoSegMirrorVersion = "";
+let _ultimoBoothVersion = "";
+let _qrBoothActivo = false;
+let _ultimoScanPushSeq = 0;
 
 function _horaActualHn() {
   try {
-    return new Intl.DateTimeFormat("es-HN", {
+    const txt = new Intl.DateTimeFormat("es-HN", {
       timeZone: "America/Tegucigalpa",
       hour: "2-digit",
       minute: "2-digit",
-      hour12: false
+      hourCycle: "h23"
     }).format(new Date());
+    return txt.startsWith("24:") ? ("00:" + txt.slice(3)) : txt;
   } catch (e) {
     const d = new Date();
     return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
@@ -863,7 +867,34 @@ function _mapEstadoResultadoRegistro(res) {
   return "NO-EXISTE";
 }
 
+function _actualizarPushPillResultado(pi, pendiente = false) {
+  const pushPill = document.getElementById("resPushPill");
+  if (!pushPill) return;
+  pushPill.classList.remove("muted", "warn", "d-none-lc");
+  if (pendiente) {
+    pushPill.classList.add("muted");
+    pushPill.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Enviando aviso al residente...';
+    return;
+  }
+  if (!pi || pi.enviado) {
+    pushPill.innerHTML = '<i class="fas fa-bell"></i> Residente notificado automáticamente';
+  } else if (pi.motivo === "sin_dispositivos") {
+    pushPill.classList.add("muted");
+    pushPill.innerHTML = '<i class="fas fa-bell-slash"></i> Residente sin notificaciones activas';
+  } else if (pi.motivo === "sin_secreto") {
+    pushPill.classList.add("warn");
+    pushPill.innerHTML = '<i class="fas fa-exclamation-triangle"></i> Falta QR_WEBHOOK_SECRET en script QR';
+  } else if (pi.motivo === "no_autorizado") {
+    pushPill.classList.add("warn");
+    pushPill.innerHTML = '<i class="fas fa-exclamation-triangle"></i> QR_WEBHOOK_SECRET no coincide con Tesorería';
+  } else {
+    pushPill.classList.add("muted");
+    pushPill.innerHTML = '<i class="fas fa-exclamation-circle"></i> No se pudo enviar aviso push';
+  }
+}
+
 async function validarToken(token) {
+  const tokenClean = String(token || "").trim().toUpperCase().replace(/\s+/g, "");
   Swal.fire({
     title: "Validando...",
     html: "Consultando el código.",
@@ -872,34 +903,73 @@ async function validarToken(token) {
   });
   try {
     _ultimoValidarLocalMs = Date.now();
-    const res = await apiQR({ action: "qrValidar", sessionToken: currentToken, token, guardia: "Guardia" });
+    const segKey = (currentMirrorKeys && currentMirrorKeys.seguridad) || "";
+    const fsApi = window.__lcSegRealtime;
+    let res = null;
+    let usoFirestoreDirecto = false;
+
+    if (fsApi && typeof fsApi.validarTokenFirestore === "function") {
+      try {
+        const fsRes = await fsApi.validarTokenFirestore(segKey, tokenClean, "Guardia");
+        if (fsRes && fsRes.encontrado) {
+          res = fsRes;
+          usoFirestoreDirecto = true;
+        }
+      } catch (fsErr) {
+        console.warn("Fallback a script QR tras error Firestore:", fsErr);
+      }
+    }
+
+    if (!usoFirestoreDirecto) {
+      res = await apiQR({ action: "qrValidar", sessionToken: currentToken, token: tokenClean, guardia: "Guardia" });
+    }
+
+    const tipoNorm = String((res && res.tipo) || "").toLowerCase();
+    const casaEscaneada = String((res && res.datos && res.datos.casa) || "").trim().toUpperCase();
+    const esPushPendiente = !!(usoFirestoreDirecto && res && res.estado === "permitido" && tipoNorm === "visitante" && casaEscaneada);
+    if (esPushPendiente) {
+      res.pushPendiente = true;
+    }
+
     Swal.close();
     mostrarResultado(res);
-    const casaEscaneada = String((res && res.datos && res.datos.casa) || "").trim().toUpperCase();
-    const tipoNorm = String((res && res.tipo) || "").toLowerCase();
-    const tipoLabel = tipoNorm === "residente" ? "Residente" : (tipoNorm === "visitante" ? "Visitante" : "Desconocido");
-    const nuevoReg = {
+
+    const nuevoReg = (res && res.nuevoRegistroBooth) || {
       id: "opt_" + Date.now(),
-      token,
+      token: tokenClean,
       casa: casaEscaneada,
-      tipo: tipoLabel,
+      tipo: tipoNorm === "residente" ? "Residente" : (tipoNorm === "visitante" ? "Visitante" : "Desconocido"),
       fechaHora: _horaActualHn(),
       guardia: "Guardia",
       resultado: _mapEstadoResultadoRegistro(res)
     };
     _ultimoSegOptimisticMs = Date.now();
-    historialCache = [nuevoReg, ...(Array.isArray(historialCache) ? historialCache : [])].slice(0, 30);
+    const sinDup = (Array.isArray(historialCache) ? historialCache : []).filter(r => r && r.id !== nuevoReg.id);
+    historialCache = [nuevoReg, ...sinDup].slice(0, 30);
     renderHistorial();
     if (sesionRecordada) {
       guardarEnDB(CACHE_HIST_KEY, { registros: historialCache }).catch(() => {});
     }
 
-    const chsQR = casaEscaneada ? ["seguridad", "casa_" + casaEscaneada] : ["seguridad"];
-    _ultimoValidarLocalMs = Date.now();
-    _emitirRealtimeSeguridad(chsQR, "qr_acceso", casaEscaneada);
-    const mirrorSegActivo = !!(window.__lcSegRealtime && typeof window.__lcSegRealtime.esMirrorActivo === "function" && window.__lcSegRealtime.esMirrorActivo());
-    if (!mirrorSegActivo) {
-      cargarHistorial(true);
+    if (usoFirestoreDirecto && esPushPendiente) {
+      const scanPushSeq = ++_ultimoScanPushSeq;
+      apiQR({
+        action: "qrNotificarPush",
+        sessionToken: currentToken,
+        casa: casaEscaneada,
+        nombreVisitante: (res.datos && res.datos.nombreVisitante) || "Tu visitante",
+        tipoPase: "VISITANTE",
+        placa: (res.datos && res.datos.placa) || "",
+        cantidadPersonas: (res.datos && res.datos.cantidadPersonas) || 1
+      }).then((pushRes) => {
+        if (scanPushSeq !== _ultimoScanPushSeq) return;
+        _actualizarPushPillResultado(pushRes && pushRes.pushInfo ? pushRes.pushInfo : { enviado: false, motivo: "error_red" });
+      }).catch(() => {
+        if (scanPushSeq !== _ultimoScanPushSeq) return;
+        _actualizarPushPillResultado({ enviado: false, motivo: "error_red" });
+      });
+    } else if (!usoFirestoreDirecto && segKey && fsApi && typeof fsApi.registrarEnBoothDirecto === "function") {
+      fsApi.registrarEnBoothDirecto(segKey, nuevoReg).catch(() => {});
     }
   } catch (err) {
     Swal.close();
@@ -948,31 +1018,17 @@ function mostrarResultado(res) {
   vibrarResultado(res.estado);
   messageEl.textContent = res.mensaje || "";
 
-  // Mostrar estado real de la notificación push enviada por script_qr v3.2
+  // Mostrar estado real de la notificación push (inmediato o enviado en segundo plano)
   const tipoNorm = String(res.tipo || "").toLowerCase();
   const mostrarPush = res.estado === "permitido" && tipoNorm === "visitante";
   if (pushPill) {
-    pushPill.classList.remove("muted", "warn");
     if (!mostrarPush) {
+      pushPill.classList.remove("muted", "warn");
       pushPill.classList.add("d-none-lc");
+    } else if (res.pushPendiente) {
+      _actualizarPushPillResultado(null, true);
     } else {
-      const pi = res.pushInfo;
-      if (!pi || pi.enviado) {
-        pushPill.innerHTML = '<i class="fas fa-bell"></i> Residente notificado automáticamente';
-      } else if (pi.motivo === "sin_dispositivos") {
-        pushPill.classList.add("muted");
-        pushPill.innerHTML = '<i class="fas fa-bell-slash"></i> Residente sin notificaciones activas';
-      } else if (pi.motivo === "sin_secreto") {
-        pushPill.classList.add("warn");
-        pushPill.innerHTML = '<i class="fas fa-exclamation-triangle"></i> Falta QR_WEBHOOK_SECRET en script QR';
-      } else if (pi.motivo === "no_autorizado") {
-        pushPill.classList.add("warn");
-        pushPill.innerHTML = '<i class="fas fa-exclamation-triangle"></i> QR_WEBHOOK_SECRET no coincide con Tesorería';
-      } else {
-        pushPill.classList.add("muted");
-        pushPill.innerHTML = '<i class="fas fa-exclamation-circle"></i> No se pudo enviar aviso push';
-      }
-      pushPill.classList.remove("d-none-lc");
+      _actualizarPushPillResultado(res.pushInfo, false);
     }
   }
 
@@ -1041,8 +1097,20 @@ async function cargarHistorial(silencioso = false) {
     cont.innerHTML = '<div class="empty-state"><p>Cargando...</p></div>';
   }
   try {
+    const segKey = (currentMirrorKeys && currentMirrorKeys.seguridad) || "";
+    const fsApi = window.__lcSegRealtime;
+    if (segKey && fsApi && typeof fsApi.leerQrBooth === "function") {
+      const booth = await fsApi.leerQrBooth(segKey, true);
+      if (booth && booth.exists) {
+        await _aplicarQrBooth(booth);
+        return;
+      }
+    }
     const res = await apiQR({ action: "qrListarRegistrosDelDia", sessionToken: currentToken, guardia: "Guardia" });
     historialCache = res.registros || [];
+    if (segKey && fsApi && typeof fsApi.sembrarQrBoothSiFalta === "function") {
+      fsApi.sembrarQrBoothSiFalta(segKey, historialCache).catch(() => {});
+    }
     if (sesionRecordada) await guardarEnDB(CACHE_HIST_KEY, { registros: historialCache });
     renderHistorial();
   } catch (err) {
@@ -1132,27 +1200,38 @@ function whatsappCasa(numero, casa) {
   window.open("https://wa.me/" + numero + "?text=" + mensaje, "_blank");
 }
 
+async function _aplicarQrBooth(booth) {
+  if (!currentToken || !booth || !booth.exists) return false;
+  _qrBoothActivo = true;
+  if (booth.dataVersion) _ultimoBoothVersion = String(booth.dataVersion);
+  historialCache = Array.isArray(booth.registros) ? booth.registros : [];
+  if (sesionRecordada) {
+    await guardarEnDB(CACHE_HIST_KEY, { registros: historialCache });
+  }
+  renderHistorial();
+  return true;
+}
+
 async function _aplicarMirrorSeguridad(snap) {
   if (!currentToken || !snap || !snap.exists) return false;
   const p = snap.payload || {};
   const ver = String(snap.dataVersion || "");
-  if ((Date.now() - _ultimoSegOptimisticMs) < 3500 && ver && ver === _ultimoSegMirrorVersion) {
-    if (Array.isArray(p.directorio)) {
-      directorioCache = p.directorio;
-      if (sesionRecordada) await guardarEnDB(CACHE_DIR_KEY, { directorio: directorioCache });
-      renderDirectorio();
-    }
-    return true;
-  }
   if (ver) _ultimoSegMirrorVersion = ver;
-  historialCache = Array.isArray(p.registros) ? p.registros : [];
-  directorioCache = Array.isArray(p.directorio) ? p.directorio : [];
-  if (sesionRecordada) {
-    await guardarEnDB(CACHE_HIST_KEY, { registros: historialCache });
-    await guardarEnDB(CACHE_DIR_KEY, { directorio: directorioCache });
+  if (Array.isArray(p.directorio)) {
+    directorioCache = p.directorio;
+    if (sesionRecordada) await guardarEnDB(CACHE_DIR_KEY, { directorio: directorioCache });
+    renderDirectorio();
   }
-  renderHistorial();
-  renderDirectorio();
+  // Solo usar registros de mirror_snapshots si qr_booth aún no existe ni se ha activado
+  if (!_qrBoothActivo && !(Date.now() - _ultimoSegOptimisticMs < 3500)) {
+    const regsMirror = Array.isArray(p.registros) ? p.registros : [];
+    historialCache = regsMirror;
+    if (sesionRecordada) await guardarEnDB(CACHE_HIST_KEY, { registros: historialCache });
+    renderHistorial();
+    if (currentMirrorKeys && currentMirrorKeys.seguridad && window.__lcSegRealtime && typeof window.__lcSegRealtime.sembrarQrBoothSiFalta === "function") {
+      window.__lcSegRealtime.sembrarQrBoothSiFalta(currentMirrorKeys.seguridad, regsMirror).catch(() => {});
+    }
+  }
   return true;
 }
 
@@ -1160,9 +1239,16 @@ async function _aplicarMirrorSeguridad(snap) {
 async function refrescarPanel(btn) {
   btn.classList.add("spinning");
   try {
-    if (currentMirrorKeys && currentMirrorKeys.seguridad && window.__lcSegRealtime && typeof window.__lcSegRealtime.leerSnapshot === "function") {
-      const snap = await window.__lcSegRealtime.leerSnapshot(currentMirrorKeys.seguridad, true);
-      if (await _aplicarMirrorSeguridad(snap)) {
+    const segKey = (currentMirrorKeys && currentMirrorKeys.seguridad) || "";
+    const fsApi = window.__lcSegRealtime;
+    if (segKey && fsApi && typeof fsApi.leerQrBooth === "function" && typeof fsApi.leerSnapshot === "function") {
+      const [booth, snap] = await Promise.all([
+        fsApi.leerQrBooth(segKey, true),
+        fsApi.leerSnapshot(segKey, true)
+      ]);
+      const hayBooth = await _aplicarQrBooth(booth);
+      const hayMirror = await _aplicarMirrorSeguridad(snap);
+      if (hayBooth || hayMirror) {
         Swal.fire({ icon: "success", title: "Actualizado", timer: 1200, showConfirmButton: false, toast: true, position: "top-end" });
         return;
       }
@@ -1173,7 +1259,12 @@ async function refrescarPanel(btn) {
       if (sesionRecordada) await guardarEnDB(SESSION_KEY, { sessionToken: currentToken, recordar: true, mirrorKeys: currentMirrorKeys });
       _activarRealtimeSeguridad(currentMirrorKeys);
     }
-    historialCache = res.registros || [];
+    if (!_qrBoothActivo) {
+      historialCache = res.registros || [];
+      if (currentMirrorKeys && currentMirrorKeys.seguridad && fsApi && typeof fsApi.sembrarQrBoothSiFalta === "function") {
+        fsApi.sembrarQrBoothSiFalta(currentMirrorKeys.seguridad, historialCache).catch(() => {});
+      }
+    }
     directorioCache = res.directorio || [];
     if (sesionRecordada) {
       await guardarEnDB(CACHE_HIST_KEY, { registros: historialCache });
@@ -1260,12 +1351,21 @@ document.addEventListener("DOMContentLoaded", async () => {
         currentToken = token;
 
         if (currentMirrorKeys && currentMirrorKeys.seguridad && window.__lcSegRealtime && typeof window.__lcSegRealtime.leerSnapshot === "function") {
-          const snapSeg = await window.__lcSegRealtime.leerSnapshot(currentMirrorKeys.seguridad, false);
-          if (await _aplicarMirrorSeguridad(snapSeg)) {
+          const segKey = currentMirrorKeys.seguridad;
+          const [boothSeg, snapSeg] = await Promise.all([
+            typeof window.__lcSegRealtime.leerQrBooth === "function" ? window.__lcSegRealtime.leerQrBooth(segKey, false) : Promise.resolve({ exists: false }),
+            window.__lcSegRealtime.leerSnapshot(segKey, false)
+          ]);
+          const okBooth = await _aplicarQrBooth(boothSeg);
+          const okMirror = await _aplicarMirrorSeguridad(snapSeg);
+          if (okBooth || okMirror) {
             inicializarBiometriaGuardia();
             mostrarPantalla("guardia");
             _activarRealtimeSeguridad(currentMirrorKeys);
-            window.__lcSegRealtime.leerSnapshot(currentMirrorKeys.seguridad, true).then(s => _aplicarMirrorSeguridad(s)).catch(() => {});
+            if (typeof window.__lcSegRealtime.leerQrBooth === "function") {
+              window.__lcSegRealtime.leerQrBooth(segKey, true).then(b => _aplicarQrBooth(b)).catch(() => {});
+            }
+            window.__lcSegRealtime.leerSnapshot(segKey, true).then(s => _aplicarMirrorSeguridad(s)).catch(() => {});
 
             apiQR({ action: "validarPasswordSeguridad", sessionToken: token }).then(async (resVal) => {
               if (resVal && resVal.mirrorKeys && JSON.stringify(resVal.mirrorKeys) !== JSON.stringify(currentMirrorKeys)) {
@@ -1384,6 +1484,12 @@ function _toastRealtimeSeguridad(icon, title, text = "") {
   } catch (e) {}
 }
 
+window.__lcOnQrBoothUpdate = async function(booth) {
+  try {
+    await _aplicarQrBooth(booth);
+  } catch (e) {}
+};
+
 window.__lcOnSeguridadMirrorUpdate = async function(snap) {
   try {
     await _aplicarMirrorSeguridad(snap);
@@ -1394,29 +1500,20 @@ window.__lcOnSeguridadSignal = async function(sig) {
   if (!currentToken) return;
   const evento = String(sig.event || "");
   if (evento === "qr_acceso") {
-    if ((Date.now() - _ultimoValidarLocalMs) < 5000) return;
-    const mirrorSegActivo = !!(window.__lcSegRealtime && typeof window.__lcSegRealtime.esMirrorActivo === "function" && window.__lcSegRealtime.esMirrorActivo());
-    if (mirrorSegActivo && currentMirrorKeys && currentMirrorKeys.seguridad && typeof window.__lcSegRealtime.leerSnapshot === "function") {
-      try {
-        const snap = await window.__lcSegRealtime.leerSnapshot(currentMirrorKeys.seguridad, true);
-        if (snap && snap.exists && String(snap.dataVersion || "") !== _ultimoSegMirrorVersion) {
-          await _aplicarMirrorSeguridad(snap);
-          return;
-        }
-      } catch (e) {}
-    }
+    if ((Date.now() - _ultimoValidarLocalMs) < 4000) return;
+    if (_qrBoothActivo) return;
     await cargarHistorial(true);
   } else if (evento === "casa_actualizada") {
     await cargarDirectorio(true, true);
   }
 };
 
-console.log("La Concordia - Seguridad v3.5 cargada");
+console.log("La Concordia - Seguridad v3.6 (QR Firestore Directo) cargada");
 </script>
 
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/11.4.0/firebase-app.js";
-import { initializeFirestore, doc, getDoc, getDocFromServer, setDoc, onSnapshot, serverTimestamp } from "https://www.gstatic.com/firebasejs/11.4.0/firebase-firestore.js";
+import { initializeFirestore, doc, getDoc, getDocFromServer, setDoc, onSnapshot, runTransaction, serverTimestamp } from "https://www.gstatic.com/firebasejs/11.4.0/firebase-firestore.js";
 
 const firebaseConfig = {
   projectId: "gen-lang-client-0303805292",
@@ -1473,10 +1570,13 @@ const senderId = "seg-" + Math.random().toString(36).slice(2, 10) + "-" + Date.n
 let seqCounter = 0;
 let unsub = null;
 let unsubMirror = null;
+let unsubBooth = null;
 let lastSeq = null;
 let signalQueue = Promise.resolve();
 let mirrorQueue = Promise.resolve();
+let boothQueue = Promise.resolve();
 let segMirrorActive = false;
+let segBoothActive = false;
 
 function sanitizeCasa(c) {
   return String(c || "").trim().toUpperCase().replace(/[^A-Z0-9-]/g, "").slice(0, 20);
@@ -1488,6 +1588,89 @@ function isAllowedChannel(ch) {
 
 function isAllowedSnapId(id) {
   return /^(col|cas|adm|seg|qrv)_[a-f0-9]{16,64}$/.test(String(id || ""));
+}
+
+function isValidQrBoothKey(id) {
+  return /^seg_[a-f0-9]{32}$/.test(String(id || ""));
+}
+
+function isValidQrHouseKey(id) {
+  return /^qrv_[a-f0-9]{32}$/.test(String(id || ""));
+}
+
+function isValidQrTokenId(id) {
+  return /^LC[RV]-[A-Z0-9]{4,16}$/.test(String(id || ""));
+}
+
+function _fechaDiaHn(ms = Date.now()) {
+  try {
+    return new Intl.DateTimeFormat("en-CA", {
+      timeZone: "America/Tegucigalpa",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit"
+    }).format(new Date(ms));
+  } catch (e) {
+    const d = new Date(ms);
+    return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+  }
+}
+
+function _horaHn(ms = Date.now()) {
+  try {
+    const txt = new Intl.DateTimeFormat("es-HN", {
+      timeZone: "America/Tegucigalpa",
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23"
+    }).format(new Date(ms));
+    return txt.startsWith("24:") ? ("00:" + txt.slice(3)) : txt;
+  } catch (e) {
+    const d = new Date(ms);
+    return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
+  }
+}
+
+function _fechaHoraHn(ms = Date.now()) {
+  try {
+    const dtf = new Intl.DateTimeFormat("en-GB", {
+      timeZone: "America/Tegucigalpa",
+      day: "2-digit",
+      month: "2-digit",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23"
+    });
+    const parts = dtf.formatToParts(new Date(ms));
+    const map = {};
+    parts.forEach(p => { map[p.type] = p.value; });
+    const hh = map.hour === "24" ? "00" : (map.hour || "00");
+    return `${map.day || "01"}/${map.month || "01"}/${map.year || "2026"} ${hh}:${map.minute || "00"}`;
+  } catch (e) {
+    const d = new Date(ms);
+    return `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}/${d.getFullYear()} ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+  }
+}
+
+function _normRegistroBooth(r, fallbackDia) {
+  return {
+    id: String((r && r.id) || ("REG-" + Date.now() + "-" + Math.random().toString(36).slice(2, 6))).slice(0, 60),
+    token: String((r && r.token) || "DESCONOCIDO").slice(0, 40),
+    casa: String((r && r.casa) || "").slice(0, 20),
+    tipo: String((r && r.tipo) || "Desconocido").slice(0, 30),
+    fechaHora: String((r && r.fechaHora) || _horaHn()).slice(0, 30),
+    fechaDia: String((r && r.fechaDia) || fallbackDia || _fechaDiaHn()).slice(0, 12),
+    guardia: String((r && r.guardia) || "Guardia").slice(0, 60),
+    resultado: String((r && r.resultado) || "NO-EXISTE").slice(0, 30)
+  };
+}
+
+function _filtrarRegistrosHoy(regs) {
+  const hoy = _fechaDiaHn(Date.now());
+  return (Array.isArray(regs) ? regs : [])
+    .filter(r => r && (!r.fechaDia || r.fechaDia === hoy))
+    .slice(0, 30);
 }
 
 async function leerSnapshot(snapId, desdeServidor = false) {
@@ -1509,6 +1692,271 @@ async function leerSnapshot(snapId, desdeServidor = false) {
   }
 }
 
+async function leerQrBooth(segKey, desdeServidor = false) {
+  if (!isValidQrBoothKey(segKey)) return { exists: false };
+  try {
+    const ref = doc(db, "qr_booth", segKey);
+    const snap = desdeServidor ? await getDocFromServer(ref) : await getDoc(ref);
+    if (!snap.exists()) return { exists: false };
+    const d = snap.data() || {};
+    const verMs = d.updatedAt && typeof d.updatedAt.toMillis === "function" ? d.updatedAt.toMillis() : Date.now();
+    return {
+      exists: true,
+      snapId: d.snapId || segKey,
+      dataVersion: String(verMs),
+      registros: _filtrarRegistrosHoy(d.registros)
+    };
+  } catch (e) {
+    return { exists: false };
+  }
+}
+
+async function sembrarQrBoothSiFalta(segKey, registros = []) {
+  if (!isValidQrBoothKey(segKey)) return false;
+  try {
+    const ref = doc(db, "qr_booth", segKey);
+    const cur = await getDocFromServer(ref);
+    if (cur.exists()) return true;
+    const hoy = _fechaDiaHn(Date.now());
+    const clean = (Array.isArray(registros) ? registros : []).slice(0, 30).map(r => _normRegistroBooth(r, hoy));
+    await setDoc(ref, {
+      snapId: segKey,
+      registros: clean,
+      updatedAt: serverTimestamp()
+    });
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+
+async function registrarEnBoothDirecto(segKey, registro) {
+  if (!isValidQrBoothKey(segKey) || !registro) return false;
+  try {
+    const ref = doc(db, "qr_booth", segKey);
+    const hoy = _fechaDiaHn(Date.now());
+    const cleanReg = _normRegistroBooth(registro, hoy);
+    await runTransaction(db, async (tx) => {
+      const snap = await tx.get(ref);
+      const prev = snap.exists() ? _filtrarRegistrosHoy((snap.data() || {}).registros) : [];
+      const sinDup = prev.filter(r => r && r.id !== cleanReg.id);
+      const next = [cleanReg, ...sinDup].slice(0, 30);
+      if (snap.exists()) {
+        tx.update(ref, { registros: next, updatedAt: serverTimestamp() });
+      } else {
+        tx.set(ref, { snapId: segKey, registros: next, updatedAt: serverTimestamp() });
+      }
+    });
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+
+async function validarTokenFirestore(segKey, tokenRaw, guardia = "Guardia") {
+  const token = String(tokenRaw || "").trim().toUpperCase().replace(/\s+/g, "");
+  const ahoraMs = Date.now();
+  const hoyDia = _fechaDiaHn(ahoraMs);
+  const horaTxt = _horaHn(ahoraMs);
+  const guardiaClean = String(guardia || "Guardia").trim().slice(0, 60) || "Guardia";
+  const regId = "REG-" + ahoraMs + "-" + Math.random().toString(36).slice(2, 6).toUpperCase();
+
+  if (!isValidQrTokenId(token)) {
+    const regInv = _normRegistroBooth({
+      id: regId,
+      token: token || "INVALIDO",
+      casa: "",
+      tipo: "Desconocido",
+      fechaHora: horaTxt,
+      fechaDia: hoyDia,
+      guardia: guardiaClean,
+      resultado: "FORMATO-INVALIDO"
+    }, hoyDia);
+    if (isValidQrBoothKey(segKey)) {
+      await registrarEnBoothDirecto(segKey, regInv);
+    }
+    return {
+      encontrado: true,
+      estado: "invalido",
+      tipo: null,
+      mensaje: "Código con formato desconocido.",
+      datos: null,
+      nuevoRegistroBooth: regInv
+    };
+  }
+
+  const tokenRef = doc(db, "qr_tokens", token);
+  const preSnap = await getDocFromServer(tokenRef);
+  if (!preSnap.exists()) {
+    return { encontrado: false };
+  }
+
+  const resTx = await runTransaction(db, async (tx) => {
+    // 1. TODAS LAS LECTURAS PRIMERO
+    const tokSnap = await tx.get(tokenRef);
+    if (!tokSnap.exists()) {
+      return { encontrado: false };
+    }
+    const tok = tokSnap.data() || {};
+    const qrvKey = String(tok.qrvKey || "").trim();
+    const houseRef = isValidQrHouseKey(qrvKey) ? doc(db, "qr_houses", qrvKey) : null;
+    const houseSnap = houseRef ? await tx.get(houseRef) : null;
+    const boothRef = isValidQrBoothKey(segKey) ? doc(db, "qr_booth", segKey) : null;
+    const boothSnap = boothRef ? await tx.get(boothRef) : null;
+
+    // 2. EVALUAR REGLAS DEL QR
+    const tipo = tok.tipo === "residente" ? "residente" : "visitante";
+    const tipoLabel = tipo === "residente" ? "Residente" : "Visitante";
+    const casa = sanitizeCasa(tok.casa);
+    let estado = "invalido";
+    let resultadoTxt = "NO-EXISTE";
+    let mensaje = "Código no válido.";
+    let permitido = false;
+    let nuevoEstadoTok = String(tok.estado || "Activo");
+    let nuevosUsosTok = Math.max(0, Math.floor(Number(tok.usosActuales || 0)));
+    let actualizarToken = false;
+    let datos = null;
+
+    if (tipo === "residente") {
+      if (String(tok.estado || "Activo") !== "Activo") {
+        estado = "revocado";
+        resultadoTxt = "REVOCADO";
+        mensaje = "Este QR de residente ha sido revocado o regenerado.";
+      } else {
+        permitido = true;
+        estado = "permitido";
+        resultadoTxt = "PERMITIDO";
+        mensaje = "Acceso permitido para Casa " + casa + ".";
+      }
+      datos = { casa };
+    } else {
+      const expMs = Math.floor(Number(tok.expiraEnMs || 0));
+      const usosMax = Math.max(0, Math.floor(Number(tok.usosMax || 0)));
+      const usosAct = Math.max(0, Math.floor(Number(tok.usosActuales || 0)));
+      const stActual = String(tok.estado || "Activo");
+
+      if (stActual === "Revocado") {
+        estado = "revocado";
+        resultadoTxt = "REVOCADO";
+        mensaje = "Este pase fue revocado por el residente.";
+      } else if (stActual === "Usado") {
+        estado = "usado";
+        resultadoTxt = "YA-USADO";
+        mensaje = "Este pase ya alcanzó su límite de usos.";
+      } else if (stActual === "Vencido" || (expMs > 0 && ahoraMs > expMs)) {
+        estado = "vencido";
+        resultadoTxt = "VENCIDO";
+        mensaje = "Este pase expiró" + (tok.expira ? (" el " + tok.expira) : "") + ".";
+        if (stActual === "Activo") {
+          nuevoEstadoTok = "Vencido";
+          actualizarToken = true;
+        }
+      } else if (usosMax > 0 && usosAct >= usosMax) {
+        estado = "usado";
+        resultadoTxt = "YA-USADO";
+        mensaje = "Este pase ya alcanzó su límite de usos (" + usosAct + "/" + usosMax + ").";
+        if (stActual === "Activo") {
+          nuevoEstadoTok = "Usado";
+          actualizarToken = true;
+        }
+      } else {
+        permitido = true;
+        nuevosUsosTok = Math.min(1000, usosAct + 1);
+        nuevoEstadoTok = (usosMax > 0 && nuevosUsosTok >= usosMax) ? "Usado" : "Activo";
+        actualizarToken = true;
+        estado = "permitido";
+        resultadoTxt = "PERMITIDO";
+        mensaje = "Acceso permitido para " + (tok.nombreVisitante || "Visitante") + ".";
+      }
+
+      datos = {
+        casa,
+        nombreVisitante: String(tok.nombreVisitante || ""),
+        placa: String(tok.placa || ""),
+        cantidadPersonas: Math.max(1, Math.floor(Number(tok.cantidadPersonas || 1))),
+        expira: String(tok.expira || ""),
+        usosMax,
+        usosActuales: permitido ? nuevosUsosTok : usosAct,
+        notas: String(tok.notas || "")
+      };
+    }
+
+    // 3. TODAS LAS ESCRITURAS DESPUÉS
+    if (tipo === "visitante" && actualizarToken) {
+      tx.update(tokenRef, {
+        usosActuales: nuevosUsosTok,
+        estado: nuevoEstadoTok,
+        updatedAt: serverTimestamp()
+      });
+    }
+
+    if (houseRef && houseSnap && houseSnap.exists()) {
+      const hd = houseSnap.data() || {};
+      const nuevoAcceso = {
+        fecha: _fechaHoraHn(ahoraMs),
+        tipo: tipoLabel,
+        resultado: resultadoTxt,
+        guardia: guardiaClean
+      };
+      const prevAcc = Array.isArray(hd.accesos) ? hd.accesos : [];
+      const nextAcc = [nuevoAcceso, ...prevAcc].slice(0, 100);
+      const houseUpdate = {
+        accesos: nextAcc,
+        updatedAt: serverTimestamp()
+      };
+      if (tipo === "visitante" && Array.isArray(hd.visitantes)) {
+        let cambioVis = false;
+        const nextVis = hd.visitantes.slice(0, 100).map((v) => {
+          if (v && (v.token === token || (tok.id && v.id === tok.id))) {
+            cambioVis = true;
+            return Object.assign({}, v, {
+              usosActuales: permitido ? nuevosUsosTok : Math.max(0, Math.floor(Number(v.usosActuales || 0))),
+              estado: nuevoEstadoTok
+            });
+          }
+          return v;
+        });
+        if (cambioVis) {
+          houseUpdate.visitantes = nextVis;
+        }
+      }
+      tx.update(houseRef, houseUpdate);
+    }
+
+    const nuevoRegBooth = _normRegistroBooth({
+      id: regId,
+      token,
+      casa,
+      tipo: tipoLabel,
+      fechaHora: horaTxt,
+      fechaDia: hoyDia,
+      guardia: guardiaClean,
+      resultado: resultadoTxt
+    }, hoyDia);
+
+    if (boothRef) {
+      const prevBooth = (boothSnap && boothSnap.exists()) ? _filtrarRegistrosHoy((boothSnap.data() || {}).registros) : [];
+      const nextBooth = [nuevoRegBooth, ...prevBooth.filter(r => r && r.id !== regId)].slice(0, 30);
+      if (boothSnap && boothSnap.exists()) {
+        tx.update(boothRef, { registros: nextBooth, updatedAt: serverTimestamp() });
+      } else {
+        tx.set(boothRef, { snapId: segKey, registros: nextBooth, updatedAt: serverTimestamp() });
+      }
+    }
+
+    return {
+      encontrado: true,
+      estado,
+      tipo,
+      mensaje,
+      datos,
+      nuevoRegistroBooth: nuevoRegBooth
+    };
+  });
+
+  return resTx;
+}
+
 function detener() {
   if (unsub) {
     try { unsub(); } catch (e) {}
@@ -1518,7 +1966,12 @@ function detener() {
     try { unsubMirror(); } catch (e) {}
     unsubMirror = null;
   }
+  if (unsubBooth) {
+    try { unsubBooth(); } catch (e) {}
+    unsubBooth = null;
+  }
   segMirrorActive = false;
+  segBoothActive = false;
   lastSeq = null;
 }
 
@@ -1546,12 +1999,30 @@ function activar(mirrorKeys = null) {
     try { handleFirestoreError(error, OperationType.GET, path); } catch (e) {}
   });
 
+  if (mirrorKeys && isValidQrBoothKey(mirrorKeys.seguridad)) {
+    const segKey = mirrorKeys.seguridad;
+    unsubBooth = onSnapshot(doc(db, "qr_booth", segKey), (snap) => {
+      if (!snap.exists()) {
+        segBoothActive = false;
+        return;
+      }
+      segBoothActive = true;
+      const d = snap.data() || {};
+      const verMs = d.updatedAt && typeof d.updatedAt.toMillis === "function" ? d.updatedAt.toMillis() : Date.now();
+      const parsedBooth = {
+        exists: true,
+        snapId: d.snapId || segKey,
+        dataVersion: String(verMs),
+        registros: _filtrarRegistrosHoy(d.registros)
+      };
+      boothQueue = boothQueue.then(() => window.__lcOnQrBoothUpdate(parsedBooth)).catch(() => {});
+    }, () => {});
+  }
+
   if (mirrorKeys && isAllowedSnapId(mirrorKeys.seguridad)) {
     const segKey = mirrorKeys.seguridad;
-    let initMirror = false;
     unsubMirror = onSnapshot(doc(db, "mirror_snapshots", segKey), (snap) => {
       if (!snap.exists()) {
-        initMirror = true;
         return;
       }
       const d = snap.data() || {};
@@ -1563,11 +2034,6 @@ function activar(mirrorKeys = null) {
         payload: d.payload || {}
       };
       segMirrorActive = true;
-      if (!initMirror) {
-        initMirror = true;
-        mirrorQueue = mirrorQueue.then(() => window.__lcOnSeguridadMirrorUpdate(parsed)).catch(() => {});
-        return;
-      }
       mirrorQueue = mirrorQueue.then(() => window.__lcOnSeguridadMirrorUpdate(parsed)).catch(() => {});
     }, () => {});
   }
@@ -1602,7 +2068,12 @@ window.__lcSegRealtime = {
   detener,
   emitir,
   leerSnapshot,
-  esMirrorActivo: () => segMirrorActive
+  leerQrBooth,
+  sembrarQrBoothSiFalta,
+  registrarEnBoothDirecto,
+  validarTokenFirestore,
+  esMirrorActivo: () => segMirrorActive || segBoothActive,
+  esBoothActivo: () => segBoothActive
 };
 
 if (window.__lcSeguridadRealtimeWanted) {

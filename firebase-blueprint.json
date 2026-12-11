@@ -250,6 +250,60 @@
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["snapId", "proof", "updatedAt"]
+    },
+    "QrHouse": {
+      "title": "QrHouse",
+      "description": "Capability-keyed direct Firestore document holding a house's resident QR, visitor QRs, and recent QR access history.",
+      "type": "object",
+      "properties": {
+        "snapId": { "type": "string", "minLength": 36, "maxLength": 36, "pattern": "^qrv_[a-f0-9]{32}$" },
+        "casa": { "type": "string", "minLength": 1, "maxLength": 20, "pattern": "^[A-Z0-9-]+$" },
+        "residente": { "type": "object" },
+        "visitantes": { "type": "array" },
+        "accesos": { "type": "array" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["snapId", "casa", "residente", "visitantes", "accesos", "updatedAt"]
+    },
+    "QrToken": {
+      "title": "QrToken",
+      "description": "Direct Firestore lookup document keyed by exact QR token for millisecond gate validation.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 80, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "token": { "type": "string", "minLength": 8, "maxLength": 24, "pattern": "^LC[RV]-[A-Z0-9]{4,16}$" },
+        "tipo": { "type": "string", "enum": ["residente", "visitante"] },
+        "casa": { "type": "string", "minLength": 1, "maxLength": 20, "pattern": "^[A-Z0-9-]+$" },
+        "qrvKey": { "type": "string", "maxLength": 36 },
+        "nombreVisitante": { "type": "string", "maxLength": 100 },
+        "placa": { "type": "string", "maxLength": 20 },
+        "cantidadPersonas": { "type": "integer" },
+        "notas": { "type": "string", "maxLength": 300 },
+        "creadoEn": { "type": "string", "maxLength": 40 },
+        "expira": { "type": "string", "maxLength": 40 },
+        "creadoEnMs": { "type": "integer" },
+        "expiraEnMs": { "type": "integer" },
+        "usosMax": { "type": "integer" },
+        "usosActuales": { "type": "integer" },
+        "estado": { "type": "string", "enum": ["Activo", "Vencido", "Usado", "Revocado"] },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id", "token", "tipo", "casa", "qrvKey", "nombreVisitante", "placa",
+        "cantidadPersonas", "notas", "creadoEn", "expira", "creadoEnMs",
+        "expiraEnMs", "usosMax", "usosActuales", "estado", "updatedAt"
+      ]
+    },
+    "QrBooth": {
+      "title": "QrBooth",
+      "description": "Capability-keyed direct Firestore document holding today's live security booth QR scan log.",
+      "type": "object",
+      "properties": {
+        "snapId": { "type": "string", "minLength": 36, "maxLength": 36, "pattern": "^seg_[a-f0-9]{32}$" },
+        "registros": { "type": "array" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["snapId", "registros", "updatedAt"]
     }
   },
   "firestore": {
@@ -312,6 +366,18 @@
     "/mirror_write_gates/{snapId}": {
       "schema": { "$ref": "#/entities/MirrorWriteGate" },
       "description": "Write-only atomic proof gate checked by security rules on MirrorSnapshot writes."
+    },
+    "/qr_houses/{qrvKey}": {
+      "schema": { "$ref": "#/entities/QrHouse" },
+      "description": "Capability-keyed direct Firestore house QR state (resident QR, visitor passes, house scan history)."
+    },
+    "/qr_tokens/{token}": {
+      "schema": { "$ref": "#/entities/QrToken" },
+      "description": "Direct QR token lookup document for instantaneous gate validation."
+    },
+    "/qr_booth/{segKey}": {
+      "schema": { "$ref": "#/entities/QrBooth" },
+      "description": "Capability-keyed real-time booth scan log."
     }
   }
 }
