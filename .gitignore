@@ -1,0 +1,8 @@
+# Dependencias y archivos locales
+node_modules/
+.env
+uploads/
+
+# Scripts de Google Apps Script (uso local, no subir al repositorio web)
+google-apps-script/
+public/assets/aistudio/

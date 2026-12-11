@@ -1,0 +1,649 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: default-deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // =========================================================================
+    // GLOBAL HELPERS
+    // =========================================================================
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidCasaId(casaId) {
+      return casaId is string && casaId.size() >= 1 && casaId.size() <= 20 && casaId.matches('^[A-Z0-9-]+$');
+    }
+
+    function isValidLookupId(lookupId) {
+      return lookupId is string && lookupId.size() >= 1 && lookupId.size() <= 20 && lookupId.matches('^[A-Z0-9-]+$');
+    }
+
+    function isValidChannelId(channelId) {
+      return channelId is string && (
+        channelId in ['colonia', 'tesoreria', 'seguridad'] ||
+        channelId.matches('^casa_[A-Z0-9-]{1,20}$')
+      );
+    }
+
+    function isValidMirrorId(snapId) {
+      return snapId is string &&
+        snapId.size() >= 36 &&
+        snapId.size() <= 40 &&
+        snapId.matches('^(col|cas|adm|seg|qrv)_[a-f0-9]{32}(_c[0-9]{1,2})?$');
+    }
+
+    function isValidMediaUrl(url) {
+      return url is string && url.size() <= 500 && (
+        url == '' ||
+        url.matches('^https://.+') ||
+        url.matches('^/uploads/[a-zA-Z0-9_\\-]+\\.(jpg|jpeg|png|webp)$')
+      );
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.role == 'admin'
+      );
+    }
+
+    function isActiveGuard() {
+      return isSignedIn() &&
+        exists(/databases/$(database)/documents/guards/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/guards/$(request.auth.uid)).data.role == 'guardia' &&
+        get(/databases/$(database)/documents/guards/$(request.auth.uid)).data.estado == 'Activo';
+    }
+
+    function isActiveMember() {
+      return isSignedIn() &&
+        exists(/databases/$(database)/documents/members/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/members/$(request.auth.uid)).data.role == 'vecino' &&
+        get(/databases/$(database)/documents/members/$(request.auth.uid)).data.estado == 'Activo';
+    }
+
+    function memberCasa() {
+      return get(/databases/$(database)/documents/members/$(request.auth.uid)).data.casa;
+    }
+
+    function isCasaOwner(casaId) {
+      return isActiveMember() &&
+        casaId != 'COLONIA' &&
+        memberCasa() == casaId &&
+        exists(/databases/$(database)/documents/casas/$(casaId)) &&
+        get(/databases/$(database)/documents/casas/$(casaId)).data.estado == 'Activa';
+    }
+
+    // =========================================================================
+    // VALIDATION BLUEPRINTS
+    // =========================================================================
+    function isValidAuthLookup(data, lookupId) {
+      return data.keys().hasAll(['id', 'authEmail', 'activeUid', 'version', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'authEmail', 'activeUid', 'version', 'updatedAt']) &&
+        isValidLookupId(data.id) && data.id == lookupId &&
+        data.authEmail is string && data.authEmail.size() >= 10 && data.authEmail.size() <= 150 &&
+        data.authEmail.matches('^[a-z0-9._-]+@laconcordia\\.local$') &&
+        isValidId(data.activeUid) &&
+        data.version is int && data.version >= 1 &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAdminUser(data, uid) {
+      return data.keys().hasAll(['uid', 'email', 'nombre', 'role', 'createdBy', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'email', 'nombre', 'role', 'createdBy', 'createdAt', 'updatedAt']) &&
+        data.uid is string && data.uid == uid && isValidId(data.uid) &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 150 &&
+        data.nombre is string && data.nombre.size() >= 1 && data.nombre.size() <= 100 &&
+        data.role == 'admin' &&
+        data.createdBy is string && data.createdBy.size() >= 1 && data.createdBy.size() <= 128 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidGuardUser(data, uid) {
+      return data.keys().hasAll(['uid', 'email', 'nombre', 'role', 'estado', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'email', 'nombre', 'role', 'estado', 'createdAt', 'updatedAt']) &&
+        data.uid is string && data.uid == uid && isValidId(data.uid) &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 150 &&
+        data.nombre is string && data.nombre.size() >= 1 && data.nombre.size() <= 100 &&
+        data.role == 'guardia' &&
+        data.estado in ['Activo', 'Inactivo'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidMemberUser(data, uid) {
+      return data.keys().hasAll(['uid', 'email', 'nombre', 'casa', 'role', 'estado', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'email', 'nombre', 'casa', 'role', 'estado', 'createdAt', 'updatedAt']) &&
+        data.uid is string && data.uid == uid && isValidId(data.uid) &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 150 &&
+        data.nombre is string && data.nombre.size() <= 100 &&
+        isValidCasaId(data.casa) && data.casa != 'COLONIA' &&
+        data.role == 'vecino' &&
+        data.estado in ['Activo', 'Deshabilitado'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAppConfig(data) {
+      return data.keys().hasAll(['aportacionMensual', 'mesInicioOperacion', 'bancoNombre', 'bancoCuenta', 'bancoTitular', 'updatedAt']) &&
+        data.keys().hasOnly(['aportacionMensual', 'mesInicioOperacion', 'bancoNombre', 'bancoCuenta', 'bancoTitular', 'updatedAt']) &&
+        data.aportacionMensual is number && data.aportacionMensual > 0 && data.aportacionMensual <= 100000 &&
+        data.mesInicioOperacion is string && data.mesInicioOperacion.size() == 7 && data.mesInicioOperacion.matches('^\\d{4}-\\d{2}$') &&
+        data.bancoNombre is string && data.bancoNombre.size() >= 1 && data.bancoNombre.size() <= 100 &&
+        data.bancoCuenta is string && data.bancoCuenta.size() >= 1 && data.bancoCuenta.size() <= 60 &&
+        data.bancoTitular is string && data.bancoTitular.size() >= 1 && data.bancoTitular.size() <= 120 &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidCasaSummary(data, casaId) {
+      return data.keys().hasAll(['casa', 'nombre', 'saldo', 'estado', 'debeCambiarPassword', 'fechaCreacion', 'updatedAt']) &&
+        data.keys().hasOnly(['casa', 'nombre', 'saldo', 'estado', 'debeCambiarPassword', 'fechaCreacion', 'updatedAt']) &&
+        isValidCasaId(data.casa) && data.casa == casaId && data.casa != 'COLONIA' &&
+        data.nombre is string && data.nombre.size() <= 100 &&
+        data.saldo is number && data.saldo >= 0 &&
+        data.estado in ['Activa', 'Deshabilitada'] &&
+        data.debeCambiarPassword is bool &&
+        data.fechaCreacion is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidCasaPrivate(data, casaId) {
+      return data.keys().hasAll(['casa', 'email', 'telefono', 'updatedAt']) &&
+        data.keys().hasOnly(['casa', 'email', 'telefono', 'updatedAt']) &&
+        isValidCasaId(data.casa) && data.casa == casaId && data.casa != 'COLONIA' &&
+        data.email is string && data.email.size() <= 150 &&
+        data.telefono is string && data.telefono.size() <= 20 &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidMovimiento(data, movId) {
+      return data.keys().hasAll([
+          'id', 'casa', 'tipo', 'mesCorrespondiente', 'fechaDeposito', 'monto',
+          'comprobanteUrl', 'estado', 'aprobadoPor', 'fechaAprobacion',
+          'observacion', 'grupoId', 'ownerUid', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'casa', 'tipo', 'mesCorrespondiente', 'fechaDeposito', 'monto',
+          'comprobanteUrl', 'estado', 'aprobadoPor', 'fechaAprobacion',
+          'observacion', 'grupoId', 'ownerUid', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.id) && data.id == movId &&
+        isValidCasaId(data.casa) &&
+        data.tipo in ['Aportacion', 'Egreso', 'Interes'] &&
+        data.mesCorrespondiente is string && data.mesCorrespondiente.size() <= 7 &&
+        (data.mesCorrespondiente == '' || data.mesCorrespondiente.matches('^\\d{4}-\\d{2}$')) &&
+        data.fechaDeposito is string && data.fechaDeposito.size() == 10 && data.fechaDeposito.matches('^\\d{4}-\\d{2}-\\d{2}$') &&
+        data.monto is number && data.monto > 0 && data.monto <= 1000000 &&
+        isValidMediaUrl(data.comprobanteUrl) &&
+        data.estado in ['Pendiente', 'Aprobado', 'Rechazado'] &&
+        data.aprobadoPor is string && data.aprobadoPor.size() <= 120 &&
+        data.fechaAprobacion is string && data.fechaAprobacion.size() <= 40 &&
+        data.observacion is string && data.observacion.size() <= 500 &&
+        data.grupoId is string && data.grupoId.size() <= 80 &&
+        data.ownerUid is string && data.ownerUid.size() >= 1 && data.ownerUid.size() <= 128 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAviso(data, avisoId) {
+      return data.keys().hasAll(['id', 'titulo', 'mensaje', 'prioridad', 'fechaISO', 'fechaLegible', 'publicadoPor', 'imagenUrl', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'titulo', 'mensaje', 'prioridad', 'fechaISO', 'fechaLegible', 'publicadoPor', 'imagenUrl', 'createdAt', 'updatedAt']) &&
+        isValidId(data.id) && data.id == avisoId &&
+        data.titulo is string && data.titulo.size() >= 1 && data.titulo.size() <= 120 &&
+        data.mensaje is string && data.mensaje.size() >= 1 && data.mensaje.size() <= 800 &&
+        data.prioridad in ['normal', 'importante', 'urgente'] &&
+        data.fechaISO is string && data.fechaISO.size() <= 40 &&
+        data.fechaLegible is string && data.fechaLegible.size() <= 60 &&
+        data.publicadoPor is string && data.publicadoPor.size() <= 100 &&
+        isValidMediaUrl(data.imagenUrl) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidQrResidente(data, casaId) {
+      return data.keys().hasAll(['casa', 'token', 'activo', 'ownerUid', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['casa', 'token', 'activo', 'ownerUid', 'createdAt', 'updatedAt']) &&
+        isValidCasaId(data.casa) && data.casa == casaId && data.casa != 'COLONIA' &&
+        data.token is string && data.token.size() >= 8 && data.token.size() <= 24 && data.token.matches('^LCR-[A-Z0-9]{4,16}$') &&
+        data.activo is bool &&
+        data.ownerUid is string && data.ownerUid.size() >= 1 && data.ownerUid.size() <= 128 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidQrVisitante(data, qrId) {
+      return data.keys().hasAll([
+          'id', 'casa', 'token', 'nombreVisitante', 'placa', 'cantidadPersonas',
+          'notas', 'creadoEnMs', 'expiraEnMs', 'usosMax', 'usosActuales',
+          'estado', 'ownerUid', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'casa', 'token', 'nombreVisitante', 'placa', 'cantidadPersonas',
+          'notas', 'creadoEnMs', 'expiraEnMs', 'usosMax', 'usosActuales',
+          'estado', 'ownerUid', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.id) && data.id == qrId &&
+        isValidCasaId(data.casa) && data.casa != 'COLONIA' &&
+        data.token is string && data.token.size() >= 8 && data.token.size() <= 24 && data.token.matches('^LCV-[A-Z0-9]{4,16}$') &&
+        data.nombreVisitante is string && data.nombreVisitante.size() >= 1 && data.nombreVisitante.size() <= 100 &&
+        data.placa is string && data.placa.size() <= 20 &&
+        data.cantidadPersonas is int && data.cantidadPersonas >= 1 && data.cantidadPersonas <= 50 &&
+        data.notas is string && data.notas.size() <= 300 &&
+        data.creadoEnMs is int && data.creadoEnMs > 0 &&
+        data.expiraEnMs is int && data.expiraEnMs > data.creadoEnMs &&
+        data.usosMax is int && data.usosMax >= 0 && data.usosMax <= 100 &&
+        data.usosActuales is int && data.usosActuales >= 0 && data.usosActuales <= 1000 &&
+        data.estado in ['Activo', 'Vencido', 'Usado', 'Revocado'] &&
+        data.ownerUid is string && data.ownerUid.size() >= 1 && data.ownerUid.size() <= 128 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidQrRegistro(data, regId) {
+      return data.keys().hasAll(['id', 'token', 'casa', 'tipo', 'nombreVisitante', 'fechaHora', 'guardia', 'resultado', 'ocultoVecino', 'createdAt']) &&
+        data.keys().hasOnly(['id', 'token', 'casa', 'tipo', 'nombreVisitante', 'fechaHora', 'guardia', 'resultado', 'ocultoVecino', 'createdAt']) &&
+        isValidId(data.id) && data.id == regId &&
+        data.token is string && data.token.size() >= 1 && data.token.size() <= 40 &&
+        data.casa is string && data.casa.size() <= 20 &&
+        data.tipo in ['Residente', 'Visitante', 'Desconocido', 'Error'] &&
+        data.nombreVisitante is string && data.nombreVisitante.size() <= 100 &&
+        data.fechaHora is string && data.fechaHora.size() >= 1 && data.fechaHora.size() <= 40 &&
+        data.guardia is string && data.guardia.size() >= 1 && data.guardia.size() <= 60 &&
+        data.resultado in ['PERMITIDO', 'VENCIDO', 'YA-USADO', 'REVOCADO', 'NO-EXISTE', 'FORMATO-INVALIDO'] &&
+        data.ocultoVecino is bool &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidSyncSignal(data, channelId) {
+      return data.keys().hasAll(['channel', 'event', 'dataVersion', 'casa', 'senderId', 'seq', 'updatedAt']) &&
+        data.keys().hasOnly(['channel', 'event', 'dataVersion', 'casa', 'senderId', 'seq', 'updatedAt']) &&
+        data.channel is string && data.channel == channelId &&
+        data.event in [
+          'pago_pendiente', 'pago_aprobado', 'pago_rechazado', 'pago_editado',
+          'egreso', 'interes', 'aviso_nuevo', 'aviso_eliminado',
+          'casa_actualizada', 'qr_residente', 'qr_visitante', 'qr_acceso',
+          'recordatorio', 'ping'
+        ] &&
+        data.dataVersion is string && data.dataVersion.size() >= 1 && data.dataVersion.size() <= 20 &&
+        data.dataVersion.matches('^[0-9]+$') &&
+        data.casa is string && data.casa.size() <= 20 &&
+        (data.casa == '' || data.casa.matches('^[A-Z0-9-]+$')) &&
+        data.senderId is string && data.senderId.size() >= 4 && data.senderId.size() <= 40 &&
+        data.senderId.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.seq is int && data.seq >= 1 && data.seq <= 999999999999999 &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidMirrorWriteProof(proof) {
+      return proof is string &&
+        proof.size() >= 32 &&
+        proof.size() <= 80 &&
+        hashing.sha256(proof.toUtf8()).toHexString().lower() == '0d416763a4d47896115fac6d04a6d62456fdaccbedb4bafa57d4bcc34dd9ab1c';
+    }
+
+    function isValidMirrorWriteGate(data, snapId) {
+      return data.keys().hasAll(['snapId', 'proof', 'updatedAt']) &&
+        data.keys().hasOnly(['snapId', 'proof', 'updatedAt']) &&
+        data.snapId is string && data.snapId == snapId &&
+        isValidMirrorWriteProof(data.proof) &&
+        data.updatedAt is timestamp;
+    }
+
+    function hasValidMirrorWriteGate(snapId) {
+      return getAfter(/databases/$(database)/documents/mirror_write_gates/$(snapId)).data.updatedAt == request.time &&
+        getAfter(/databases/$(database)/documents/mirror_write_gates/$(snapId)).data.snapId == snapId &&
+        isValidMirrorWriteProof(getAfter(/databases/$(database)/documents/mirror_write_gates/$(snapId)).data.proof);
+    }
+
+    function isValidMirrorSnapshot(data, snapId) {
+      return data.keys().hasAll(['snapId', 'kind', 'dataVersion', 'payload', 'updatedAt']) &&
+        data.keys().hasOnly(['snapId', 'kind', 'dataVersion', 'payload', 'updatedAt']) &&
+        data.snapId is string && data.snapId == snapId &&
+        data.kind in ['colonia', 'casa', 'admin', 'seguridad', 'qr_vecino'] &&
+        data.dataVersion is string && data.dataVersion.size() >= 1 && data.dataVersion.size() <= 20 &&
+        data.dataVersion.matches('^[0-9]+$') &&
+        data.payload is map && data.payload.keys().size() >= 1 && data.payload.keys().size() <= 30 &&
+        data.updatedAt is timestamp;
+    }
+
+    // =========================================================================
+    // STARTUP CONNECTION PROBE
+    // =========================================================================
+    match /test/connection {
+      allow get: if isSignedIn();
+      allow list, write: if false;
+    }
+
+    // =========================================================================
+    // AUTH LOOKUP (Opaque internal alias only - zero PII, get by exact ID)
+    // =========================================================================
+    match /auth_lookup/{lookupId} {
+      allow get: if isValidLookupId(lookupId);
+      allow list: if isAdmin();
+      allow create: if isSignedIn() && isValidLookupId(lookupId) && isValidAuthLookup(incoming(), lookupId) &&
+        incoming().updatedAt == request.time && (
+          isAdmin() ||
+          (
+            lookupId == 'ADMIN' &&
+            !exists(/databases/$(database)/documents/auth_lookup/ADMIN) &&
+            incoming().activeUid == request.auth.uid &&
+            getAfter(/databases/$(database)/documents/admins/$(request.auth.uid)).data.role == 'admin'
+          )
+        );
+      allow update: if isSignedIn() && isValidLookupId(lookupId) && isValidAuthLookup(incoming(), lookupId) &&
+        incoming().id == existing().id &&
+        incoming().updatedAt == request.time &&
+        isAdmin();
+      allow delete: if isValidLookupId(lookupId) && isAdmin();
+    }
+
+    // =========================================================================
+    // ROLE COLLECTIONS (Admin-provisioned; zero open self-signup)
+    // =========================================================================
+    match /admins/{uid} {
+      allow get: if isOwner(uid) || isAdmin();
+      allow list: if isAdmin();
+      allow create: if isSignedIn() && isValidId(uid) && isValidAdminUser(incoming(), uid) &&
+        incoming().createdAt == request.time && incoming().updatedAt == request.time && (
+          isAdmin() ||
+          (
+            isOwner(uid) &&
+            !exists(/databases/$(database)/documents/auth_lookup/ADMIN) &&
+            getAfter(/databases/$(database)/documents/auth_lookup/ADMIN).data.activeUid == uid
+          )
+        );
+      allow update: if isSignedIn() && isValidId(uid) && isValidAdminUser(incoming(), uid) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().uid == existing().uid &&
+        incoming().updatedAt == request.time &&
+        isAdmin();
+      allow delete: if isValidId(uid) && isAdmin();
+    }
+
+    match /guards/{uid} {
+      allow get: if isOwner(uid) || isAdmin();
+      allow list: if isAdmin();
+      allow create: if isSignedIn() && isValidId(uid) && isValidGuardUser(incoming(), uid) &&
+        incoming().createdAt == request.time && incoming().updatedAt == request.time &&
+        isAdmin();
+      allow update: if isSignedIn() && isValidId(uid) && isValidGuardUser(incoming(), uid) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().uid == existing().uid &&
+        incoming().updatedAt == request.time &&
+        isAdmin();
+      allow delete: if isValidId(uid) && isAdmin();
+    }
+
+    match /members/{uid} {
+      allow get: if isOwner(uid) || isAdmin();
+      allow list: if isAdmin();
+      allow create: if isSignedIn() && isValidId(uid) && isValidMemberUser(incoming(), uid) &&
+        incoming().createdAt == request.time && incoming().updatedAt == request.time &&
+        isAdmin();
+      allow update: if isSignedIn() && isValidId(uid) && isValidMemberUser(incoming(), uid) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().uid == existing().uid &&
+        incoming().updatedAt == request.time && (
+          isAdmin() ||
+          (
+            isOwner(uid) &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['nombre', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidId(uid) && isAdmin();
+    }
+
+    // =========================================================================
+    // COLONY TREASURY & HOUSES
+    // =========================================================================
+    match /config/{configId} {
+      allow get: if isValidId(configId) && (isAdmin() || isActiveMember() || isActiveGuard());
+      allow list: if isAdmin();
+      allow create, update: if isSignedIn() && isValidId(configId) && isValidAppConfig(incoming()) &&
+        incoming().updatedAt == request.time &&
+        isAdmin();
+      allow delete: if isValidId(configId) && isAdmin();
+    }
+
+    match /casas/{casaId} {
+      allow get: if isValidCasaId(casaId) && (isAdmin() || isActiveMember() || isActiveGuard());
+      allow list: if isAdmin() || isActiveMember() || isActiveGuard();
+      allow create: if isSignedIn() && isValidCasaId(casaId) && isValidCasaSummary(incoming(), casaId) &&
+        incoming().fechaCreacion == request.time &&
+        incoming().updatedAt == request.time &&
+        isAdmin();
+      allow update: if isSignedIn() && isValidCasaId(casaId) && isValidCasaSummary(incoming(), casaId) &&
+        incoming().casa == existing().casa &&
+        incoming().fechaCreacion == existing().fechaCreacion &&
+        incoming().updatedAt == request.time && (
+          isAdmin() ||
+          (
+            isCasaOwner(casaId) &&
+            incoming().debeCambiarPassword == false &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['nombre', 'debeCambiarPassword', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidCasaId(casaId) && isAdmin();
+    }
+
+    match /casas_private/{casaId} {
+      allow get: if isValidCasaId(casaId) && (isAdmin() || isCasaOwner(casaId) || isActiveGuard());
+      allow list: if isAdmin() || isActiveGuard();
+      allow create: if isSignedIn() && isValidCasaId(casaId) && isValidCasaPrivate(incoming(), casaId) &&
+        incoming().updatedAt == request.time && (
+          isAdmin() ||
+          isCasaOwner(casaId)
+        );
+      allow update: if isSignedIn() && isValidCasaId(casaId) && isValidCasaPrivate(incoming(), casaId) &&
+        incoming().casa == existing().casa &&
+        incoming().updatedAt == request.time && (
+          isAdmin() ||
+          (
+            isCasaOwner(casaId) &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['email', 'telefono', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidCasaId(casaId) && isAdmin();
+    }
+
+    match /movimientos/{movId} {
+      allow get: if isValidId(movId) && (isAdmin() || isActiveMember());
+      allow list: if isAdmin() || isActiveMember();
+      allow create: if isSignedIn() && isValidId(movId) && isValidMovimiento(incoming(), movId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time && (
+          isAdmin() ||
+          (
+            incoming().ownerUid == request.auth.uid &&
+            incoming().casa != 'COLONIA' &&
+            incoming().tipo == 'Aportacion' &&
+            incoming().estado == 'Pendiente' &&
+            incoming().aprobadoPor == '' &&
+            incoming().fechaAprobacion == '' &&
+            isCasaOwner(incoming().casa)
+          )
+        );
+      allow update: if isSignedIn() && isValidId(movId) && isValidMovimiento(incoming(), movId) &&
+        incoming().id == existing().id &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().ownerUid == existing().ownerUid &&
+        incoming().updatedAt == request.time &&
+        isAdmin();
+      allow delete: if isValidId(movId) && isAdmin();
+    }
+
+    match /avisos/{avisoId} {
+      allow get: if isValidId(avisoId) && (isAdmin() || isActiveMember());
+      allow list: if isAdmin() || isActiveMember();
+      allow create: if isSignedIn() && isValidId(avisoId) && isValidAviso(incoming(), avisoId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        isAdmin();
+      allow update: if isSignedIn() && isValidId(avisoId) && isValidAviso(incoming(), avisoId) &&
+        incoming().id == existing().id &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        isAdmin();
+      allow delete: if isValidId(avisoId) && isAdmin();
+    }
+
+    // =========================================================================
+    // SECURITY GATE & QR PASSES
+    // =========================================================================
+    match /qr_residentes/{casaId} {
+      allow get: if isValidCasaId(casaId) && (isAdmin() || isActiveGuard() || isCasaOwner(casaId));
+      allow list: if isAdmin() || isActiveGuard() || (isActiveMember() && resource.data.casa == memberCasa());
+      allow create: if isSignedIn() && isValidCasaId(casaId) && isValidQrResidente(incoming(), casaId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time && (
+          isAdmin() ||
+          (
+            incoming().ownerUid == request.auth.uid &&
+            incoming().activo == true &&
+            isCasaOwner(casaId)
+          )
+        );
+      allow update: if isSignedIn() && isValidCasaId(casaId) && isValidQrResidente(incoming(), casaId) &&
+        incoming().casa == existing().casa &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() ||
+          (
+            isCasaOwner(casaId) &&
+            incoming().ownerUid == request.auth.uid &&
+            incoming().activo == true &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['token', 'ownerUid', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidCasaId(casaId) && isAdmin();
+    }
+
+    match /qr_visitantes/{qrId} {
+      allow get: if isValidId(qrId) && (isAdmin() || isActiveGuard() || isCasaOwner(existing().casa));
+      allow list: if isAdmin() || isActiveGuard() || (isActiveMember() && resource.data.casa == memberCasa());
+      allow create: if isSignedIn() && isValidId(qrId) && isValidQrVisitante(incoming(), qrId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time && (
+          isAdmin() ||
+          (
+            incoming().ownerUid == request.auth.uid &&
+            incoming().estado == 'Activo' &&
+            incoming().usosActuales == 0 &&
+            isCasaOwner(incoming().casa)
+          )
+        );
+      allow update: if isSignedIn() && isValidId(qrId) && isValidQrVisitante(incoming(), qrId) &&
+        incoming().id == existing().id &&
+        incoming().casa == existing().casa &&
+        incoming().token == existing().token &&
+        incoming().ownerUid == existing().ownerUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() ||
+          (
+            isCasaOwner(existing().casa) &&
+            existing().estado in ['Activo', 'Vencido', 'Usado', 'Revocado'] &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'nombreVisitante', 'placa', 'cantidadPersonas', 'notas',
+              'expiraEnMs', 'usosMax', 'usosActuales', 'estado', 'updatedAt'
+            ])
+          ) ||
+          (
+            isActiveGuard() &&
+            existing().estado == 'Activo' &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['usosActuales', 'estado', 'updatedAt']) &&
+            incoming().usosActuales == existing().usosActuales + 1 &&
+            incoming().estado in ['Activo', 'Usado', 'Vencido']
+          )
+        );
+      allow delete: if isValidId(qrId) && (isAdmin() || isCasaOwner(existing().casa));
+    }
+
+    match /qr_registros/{regId} {
+      allow get: if isValidId(regId) && (isAdmin() || isActiveGuard() || isCasaOwner(existing().casa));
+      allow list: if isAdmin() || isActiveGuard() || (isActiveMember() && resource.data.casa == memberCasa());
+      allow create: if isSignedIn() && isValidId(regId) && isValidQrRegistro(incoming(), regId) &&
+        incoming().createdAt == request.time &&
+        (isAdmin() || isActiveGuard());
+      allow update: if isSignedIn() && isValidId(regId) && isValidQrRegistro(incoming(), regId) &&
+        incoming().id == existing().id &&
+        incoming().createdAt == existing().createdAt && (
+          isAdmin() ||
+          (
+            isCasaOwner(existing().casa) &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['ocultoVecino']) &&
+            incoming().ocultoVecino == true
+          )
+        );
+      allow delete: if isValidId(regId) && isAdmin();
+    }
+
+    // =========================================================================
+    // REAL-TIME SYNC CHANNELS (Zero PII signal bus for Apps Script parity)
+    // =========================================================================
+    match /sync_channels/{channelId} {
+      allow get: if isValidChannelId(channelId);
+      allow list: if false;
+      allow create: if isValidChannelId(channelId) &&
+        isValidSyncSignal(incoming(), channelId) &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidChannelId(channelId) &&
+        isValidSyncSignal(incoming(), channelId) &&
+        incoming().channel == existing().channel &&
+        incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    // =========================================================================
+    // MIRROR SNAPSHOTS (Capability-keyed fast reads, server-proof gated writes)
+    // =========================================================================
+    match /mirror_write_gates/{snapId} {
+      allow read: if false;
+      allow create: if isValidMirrorId(snapId) &&
+        isValidMirrorWriteGate(incoming(), snapId) &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidMirrorId(snapId) &&
+        isValidMirrorWriteGate(incoming(), snapId) &&
+        incoming().snapId == existing().snapId &&
+        incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    match /mirror_snapshots/{snapId} {
+      allow get: if isValidMirrorId(snapId);
+      allow list: if false;
+      allow create: if isValidMirrorId(snapId) &&
+        isValidMirrorSnapshot(incoming(), snapId) &&
+        incoming().updatedAt == request.time &&
+        hasValidMirrorWriteGate(snapId);
+      allow update: if isValidMirrorId(snapId) &&
+        isValidMirrorSnapshot(incoming(), snapId) &&
+        incoming().snapId == existing().snapId &&
+        incoming().kind == existing().kind &&
+        incoming().updatedAt == request.time &&
+        hasValidMirrorWriteGate(snapId);
+      allow delete: if false;
+    }
+  }
+}

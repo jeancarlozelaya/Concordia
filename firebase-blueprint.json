@@ -1,0 +1,317 @@
+{
+  "entities": {
+    "AuthLookup": {
+      "title": "AuthLookup",
+      "description": "Opaque internal auth-email mapping for house codes, ADMIN, and GUARDIA logins (contains zero PII or passwords).",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 20, "pattern": "^[A-Z0-9-]+$" },
+        "authEmail": { "type": "string", "minLength": 10, "maxLength": 150, "pattern": "^[a-z0-9._-]+@laconcordia\\.local$" },
+        "activeUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "version": { "type": "integer" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "authEmail", "activeUid", "version", "updatedAt"]
+    },
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Administrator (Tesorero) account record authorized to manage colony finances and houses.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "minLength": 3, "maxLength": 150 },
+        "nombre": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "role": { "type": "string", "enum": ["admin"] },
+        "createdBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "nombre", "role", "createdBy", "createdAt", "updatedAt"]
+    },
+    "GuardUser": {
+      "title": "GuardUser",
+      "description": "Security booth guard authorized to scan QR codes and view the resident phone directory.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "minLength": 3, "maxLength": 150 },
+        "nombre": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "role": { "type": "string", "enum": ["guardia"] },
+        "estado": { "type": "string", "enum": ["Activo", "Inactivo"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "nombre", "role", "estado", "createdAt", "updatedAt"]
+    },
+    "MemberUser": {
+      "title": "MemberUser",
+      "description": "Resident credential mapping UID to house ID, provisioned by the Tesorero.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "minLength": 3, "maxLength": 150 },
+        "nombre": { "type": "string", "maxLength": 100 },
+        "casa": { "type": "string", "minLength": 1, "maxLength": 20, "pattern": "^[A-Z0-9-]+$" },
+        "role": { "type": "string", "enum": ["vecino"] },
+        "estado": { "type": "string", "enum": ["Activo", "Deshabilitado"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "nombre", "casa", "role", "estado", "createdAt", "updatedAt"]
+    },
+    "AppConfig": {
+      "title": "AppConfig",
+      "description": "Global colony treasury configuration (monthly fee, start month, deposit bank details).",
+      "type": "object",
+      "properties": {
+        "aportacionMensual": { "type": "number" },
+        "mesInicioOperacion": { "type": "string", "pattern": "^\\d{4}-\\d{2}$", "maxLength": 7 },
+        "bancoNombre": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "bancoCuenta": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "bancoTitular": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["aportacionMensual", "mesInicioOperacion", "bancoNombre", "bancoCuenta", "bancoTitular", "updatedAt"]
+    },
+    "CasaSummary": {
+      "title": "CasaSummary",
+      "description": "Community-visible house summary without sensitive contact PII.",
+      "type": "object",
+      "properties": {
+        "casa": { "type": "string", "minLength": 1, "maxLength": 20, "pattern": "^[A-Z0-9-]+$" },
+        "nombre": { "type": "string", "maxLength": 100 },
+        "saldo": { "type": "number" },
+        "estado": { "type": "string", "enum": ["Activa", "Deshabilitada"] },
+        "debeCambiarPassword": { "type": "boolean" },
+        "fechaCreacion": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["casa", "nombre", "saldo", "estado", "debeCambiarPassword", "fechaCreacion", "updatedAt"]
+    },
+    "CasaPrivate": {
+      "title": "CasaPrivate",
+      "description": "Isolated PII record containing house resident email and phone number.",
+      "type": "object",
+      "properties": {
+        "casa": { "type": "string", "minLength": 1, "maxLength": 20, "pattern": "^[A-Z0-9-]+$" },
+        "email": { "type": "string", "maxLength": 150 },
+        "telefono": { "type": "string", "maxLength": 20 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["casa", "email", "telefono", "updatedAt"]
+    },
+    "Movimiento": {
+      "title": "Movimiento",
+      "description": "Financial transaction (neighbor contribution, colony expense, or bank interest).",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "casa": { "type": "string", "minLength": 1, "maxLength": 20, "pattern": "^[A-Z0-9-]+$" },
+        "tipo": { "type": "string", "enum": ["Aportacion", "Egreso", "Interes"] },
+        "mesCorrespondiente": { "type": "string", "maxLength": 7 },
+        "fechaDeposito": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "monto": { "type": "number" },
+        "comprobanteUrl": { "type": "string", "maxLength": 500 },
+        "estado": { "type": "string", "enum": ["Pendiente", "Aprobado", "Rechazado"] },
+        "aprobadoPor": { "type": "string", "maxLength": 120 },
+        "fechaAprobacion": { "type": "string", "maxLength": 40 },
+        "observacion": { "type": "string", "maxLength": 500 },
+        "grupoId": { "type": "string", "maxLength": 80 },
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id", "casa", "tipo", "mesCorrespondiente", "fechaDeposito", "monto",
+        "comprobanteUrl", "estado", "aprobadoPor", "fechaAprobacion",
+        "observacion", "grupoId", "ownerUid", "createdAt", "updatedAt"
+      ]
+    },
+    "Aviso": {
+      "title": "Aviso",
+      "description": "Community announcement published by the administrator.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "titulo": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "mensaje": { "type": "string", "minLength": 1, "maxLength": 800 },
+        "prioridad": { "type": "string", "enum": ["normal", "importante", "urgente"] },
+        "fechaISO": { "type": "string", "maxLength": 40 },
+        "fechaLegible": { "type": "string", "maxLength": 60 },
+        "publicadoPor": { "type": "string", "maxLength": 100 },
+        "imagenUrl": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "titulo", "mensaje", "prioridad", "fechaISO", "fechaLegible", "publicadoPor", "imagenUrl", "createdAt", "updatedAt"]
+    },
+    "QrResidente": {
+      "title": "QrResidente",
+      "description": "Permanent resident QR access token linked to a house.",
+      "type": "object",
+      "properties": {
+        "casa": { "type": "string", "minLength": 1, "maxLength": 20, "pattern": "^[A-Z0-9-]+$" },
+        "token": { "type": "string", "minLength": 8, "maxLength": 24, "pattern": "^LCR-[A-Z0-9]{4,16}$" },
+        "activo": { "type": "boolean" },
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["casa", "token", "activo", "ownerUid", "createdAt", "updatedAt"]
+    },
+    "QrVisitante": {
+      "title": "QrVisitante",
+      "description": "Temporary visitor QR pass created by a house resident.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "casa": { "type": "string", "minLength": 1, "maxLength": 20, "pattern": "^[A-Z0-9-]+$" },
+        "token": { "type": "string", "minLength": 8, "maxLength": 24, "pattern": "^LCV-[A-Z0-9]{4,16}$" },
+        "nombreVisitante": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "placa": { "type": "string", "maxLength": 20 },
+        "cantidadPersonas": { "type": "integer" },
+        "notas": { "type": "string", "maxLength": 300 },
+        "creadoEnMs": { "type": "integer" },
+        "expiraEnMs": { "type": "integer" },
+        "usosMax": { "type": "integer" },
+        "usosActuales": { "type": "integer" },
+        "estado": { "type": "string", "enum": ["Activo", "Vencido", "Usado", "Revocado"] },
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id", "casa", "token", "nombreVisitante", "placa", "cantidadPersonas",
+        "notas", "creadoEnMs", "expiraEnMs", "usosMax", "usosActuales",
+        "estado", "ownerUid", "createdAt", "updatedAt"
+      ]
+    },
+    "QrRegistro": {
+      "title": "QrRegistro",
+      "description": "Security gate scan audit log created when a guard validates a QR token.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "token": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "casa": { "type": "string", "maxLength": 20 },
+        "tipo": { "type": "string", "enum": ["Residente", "Visitante", "Desconocido", "Error"] },
+        "nombreVisitante": { "type": "string", "maxLength": 100 },
+        "fechaHora": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "guardia": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "resultado": { "type": "string", "enum": ["PERMITIDO", "VENCIDO", "YA-USADO", "REVOCADO", "NO-EXISTE", "FORMATO-INVALIDO"] },
+        "ocultoVecino": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "token", "casa", "tipo", "nombreVisitante", "fechaHora", "guardia", "resultado", "ocultoVecino", "createdAt"]
+    },
+    "SyncChannel": {
+      "title": "SyncChannel",
+      "description": "Opaque real-time synchronization signal document (zero PII, zero tokens, zero financial amounts).",
+      "type": "object",
+      "properties": {
+        "channel": { "type": "string", "minLength": 1, "maxLength": 30, "pattern": "^(colonia|tesoreria|seguridad|casa_[A-Z0-9-]{1,20})$" },
+        "event": {
+          "type": "string",
+          "enum": [
+            "pago_pendiente", "pago_aprobado", "pago_rechazado", "pago_editado",
+            "egreso", "interes", "aviso_nuevo", "aviso_eliminado",
+            "casa_actualizada", "qr_residente", "qr_visitante", "qr_acceso",
+            "recordatorio", "ping"
+          ]
+        },
+        "dataVersion": { "type": "string", "minLength": 1, "maxLength": 20, "pattern": "^[0-9]+$" },
+        "casa": { "type": "string", "maxLength": 20 },
+        "senderId": { "type": "string", "minLength": 4, "maxLength": 40, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "seq": { "type": "integer" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["channel", "event", "dataVersion", "casa", "senderId", "seq", "updatedAt"]
+    },
+    "MirrorSnapshot": {
+      "title": "MirrorSnapshot",
+      "description": "Capability-keyed read mirror pushed by Google Apps Script for ultra-fast client reads.",
+      "type": "object",
+      "properties": {
+        "snapId": { "type": "string", "minLength": 36, "maxLength": 40, "pattern": "^(col|cas|adm|seg|qrv)_[a-f0-9]{32}(_c[0-9]{1,2})?$" },
+        "kind": { "type": "string", "enum": ["colonia", "casa", "admin", "seguridad", "qr_vecino"] },
+        "dataVersion": { "type": "string", "minLength": 1, "maxLength": 20, "pattern": "^[0-9]+$" },
+        "payload": { "type": "object" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["snapId", "kind", "dataVersion", "payload", "updatedAt"]
+    },
+    "MirrorWriteGate": {
+      "title": "MirrorWriteGate",
+      "description": "Write-only server proof gate verified atomically via getAfter when Apps Script updates a MirrorSnapshot.",
+      "type": "object",
+      "properties": {
+        "snapId": { "type": "string", "minLength": 36, "maxLength": 40, "pattern": "^(col|cas|adm|seg|qrv)_[a-f0-9]{32}(_c[0-9]{1,2})?$" },
+        "proof": { "type": "string", "minLength": 32, "maxLength": 80 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["snapId", "proof", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/auth_lookup/{lookupId}": {
+      "schema": { "$ref": "#/entities/AuthLookup" },
+      "description": "Opaque internal auth email lookup for house/admin/guard login."
+    },
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Administrator role documents."
+    },
+    "/guards/{uid}": {
+      "schema": { "$ref": "#/entities/GuardUser" },
+      "description": "Security booth guard role documents."
+    },
+    "/members/{uid}": {
+      "schema": { "$ref": "#/entities/MemberUser" },
+      "description": "Resident membership mapping UID to house ID."
+    },
+    "/config/{configId}": {
+      "schema": { "$ref": "#/entities/AppConfig" },
+      "description": "Global colony treasury settings (config/colonia)."
+    },
+    "/casas/{casaId}": {
+      "schema": { "$ref": "#/entities/CasaSummary" },
+      "description": "Community-visible house summary and balance without contact PII."
+    },
+    "/casas_private/{casaId}": {
+      "schema": { "$ref": "#/entities/CasaPrivate" },
+      "description": "Isolated PII (email and phone) readable only by house owner, active guards, or admins."
+    },
+    "/movimientos/{movId}": {
+      "schema": { "$ref": "#/entities/Movimiento" },
+      "description": "Contributions, expenses, and bank interest movements."
+    },
+    "/avisos/{avisoId}": {
+      "schema": { "$ref": "#/entities/Aviso" },
+      "description": "Community announcements."
+    },
+    "/qr_residentes/{casaId}": {
+      "schema": { "$ref": "#/entities/QrResidente" },
+      "description": "Permanent resident QR pass per house."
+    },
+    "/qr_visitantes/{qrId}": {
+      "schema": { "$ref": "#/entities/QrVisitante" },
+      "description": "Temporary visitor QR passes."
+    },
+    "/qr_registros/{regId}": {
+      "schema": { "$ref": "#/entities/QrRegistro" },
+      "description": "Security gate QR scan audit log."
+    },
+    "/sync_channels/{channelId}": {
+      "schema": { "$ref": "#/entities/SyncChannel" },
+      "description": "Real-time non-PII synchronization bus for instant updates and alerts alongside Google Apps Script."
+    },
+    "/mirror_snapshots/{snapId}": {
+      "schema": { "$ref": "#/entities/MirrorSnapshot" },
+      "description": "Capability-keyed read snapshots mirrored from Google Apps Script for fast direct reads."
+    },
+    "/mirror_write_gates/{snapId}": {
+      "schema": { "$ref": "#/entities/MirrorWriteGate" },
+      "description": "Write-only atomic proof gate checked by security rules on MirrorSnapshot writes."
+    }
+  }
+}

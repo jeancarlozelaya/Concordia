@@ -4,13 +4,15 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>La Concordia - Tesorería Vecinal</title>
-<link rel="icon" type="image/png" href="https://jeancarlozelaya.github.io/Concordia/icono.png">
-<link rel="apple-touch-icon" href="https://jeancarlozelaya.github.io/Concordia/icono.png">
-<link rel="preload" as="image" href="https://jeancarlozelaya.github.io/Concordia/icono.png">
+<link rel="icon" type="image/png" href="/icono.png">
+<link rel="apple-touch-icon" href="/icono.png">
+<link rel="preload" as="image" href="/icono.png">
 
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
 <link rel="preconnect" href="https://script.google.com" crossorigin>
+<link rel="preconnect" href="https://www.gstatic.com" crossorigin>
+<link rel="preconnect" href="https://firestore.googleapis.com" crossorigin>
 
 <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
@@ -582,7 +584,7 @@ select.form-control-lc { cursor: pointer; }
 <body>
 
 <div id="pantallaEspera">
-  <div class="espera-logo"><img src="https://jeancarlozelaya.github.io/Concordia/icono.png" alt="La Concordia"></div>
+  <div class="espera-logo"><img src="/icono.png" alt="La Concordia"></div>
   <h1 class="espera-titulo">La Concordia</h1>
   <p class="espera-sub">Cargando...</p>
 </div>
@@ -599,7 +601,7 @@ select.form-control-lc { cursor: pointer; }
 <div id="pantallaLogin" class="login-wrapper d-none-lc">
   <div class="login-card">
     <div class="login-logo">
-      <img src="https://jeancarlozelaya.github.io/Concordia/icono.png" alt="La Concordia" class="app-logo-login">
+      <img src="/icono.png" alt="La Concordia" class="app-logo-login">
       <h1 class="login-title">La Concordia</h1>
       <p class="login-subtitle">Tesorería Vecinal</p>
     </div>
@@ -759,7 +761,7 @@ select.form-control-lc { cursor: pointer; }
 <div id="pantallaVecino" class="d-none-lc">
   <div class="header">
     <div class="header-brand">
-      <img src="https://jeancarlozelaya.github.io/Concordia/icono.png" alt="La Concordia" class="app-logo-header">
+      <img src="/icono.png" alt="La Concordia" class="app-logo-header">
       <div class="header-brand-text">
         <div class="header-brand-title">La Concordia</div>
         <div class="header-brand-subtitle" id="vecinoHeaderCasa">Casa -</div>
@@ -945,7 +947,7 @@ select.form-control-lc { cursor: pointer; }
 <div id="pantallaAdmin" class="d-none-lc">
   <div class="header">
     <div class="header-brand">
-      <img src="https://jeancarlozelaya.github.io/Concordia/icono.png" alt="La Concordia" class="app-logo-header">
+      <img src="/icono.png" alt="La Concordia" class="app-logo-header">
       <div class="header-brand-text">
         <div class="header-brand-title">La Concordia · Admin</div>
         <div class="header-brand-subtitle">Panel del Tesorero</div>
@@ -1393,6 +1395,7 @@ let _versionLocal = "0";
 
 const state = {
   casa: null, sessionToken: null, esAdmin: false, adminToken: null,
+  mirrorKeys: null, mirrorQrKey: null,
   datosVecino: null,
   datosAdmin: { casas: [], pendientes: [], movimientos: [], config: { aportacionMensual: 300 } },
   filtroMovAdmin: "",
@@ -1506,7 +1509,7 @@ function _abrirDBGuardia() {
   });
 }
 
-async function _guardarSesionGuardiaDB(sessionToken, registros, directorio) {
+async function _guardarSesionGuardiaDB(sessionToken, registros, directorio, mirrorKeys) {
   try {
     const db = await _abrirDBGuardia();
     if (!db) return;
@@ -1514,7 +1517,7 @@ async function _guardarSesionGuardiaDB(sessionToken, registros, directorio) {
       const tx = db.transaction([GUARDIA_STORE_SESION], "readwrite");
       const st = tx.objectStore(GUARDIA_STORE_SESION);
       const ts = Date.now();
-      st.put({ key: GUARDIA_SESSION_KEY, sessionToken, recordar: true, ts });
+      st.put({ key: GUARDIA_SESSION_KEY, sessionToken, recordar: true, mirrorKeys: mirrorKeys || null, ts });
       st.put({ key: GUARDIA_HIST_KEY, registros: registros || [], ts });
       st.put({ key: GUARDIA_DIR_KEY, directorio: directorio || [], ts });
       tx.oncomplete = () => { db.close(); resolve(); };
@@ -2104,6 +2107,8 @@ document.getElementById("formLoginVecino").addEventListener("submit", async (e) 
     const res = await apiCall({ action: "login", casa, password });
     await _borrarSesionGuardiaDB();
     state.casa = res.casa; state.sessionToken = res.sessionToken; state.esAdmin = false; _qrState.cargado = false;
+    state.mirrorKeys = res.mirrorKeys || null;
+    state.mirrorQrKey = null;
     const hoy = new Date().getFullYear();
     state.anioVecino = hoy; state.anioMovVecino = hoy; state.anioMatrizVecino = hoy; state.anioEdoCuentaVecino = hoy;
     document.getElementById("loginPassInput").value = "";
@@ -2111,17 +2116,19 @@ document.getElementById("formLoginVecino").addEventListener("submit", async (e) 
 
     if (!res.perfilCompleto || res.debeCambiarPassword) {
       state.perfilCompletadoEnSesion = false;
-      if (recordar) await guardarSesionDB(SESSION_KEY_VECINO, { casa: res.casa, sessionToken: res.sessionToken, recordar: true });
+      if (recordar) await guardarSesionDB(SESSION_KEY_VECINO, { casa: res.casa, sessionToken: res.sessionToken, mirrorKeys: state.mirrorKeys, recordar: true });
       abrirPantallaCompletarPerfil(!!res.perfilCompleto, !!res.debeCambiarPassword);
       mostrarPantalla("completarPerfil");
+      _activarRealtimeVecino(res.casa, state.mirrorKeys);
       return;
     }
     state.perfilCompletadoEnSesion = true;
-    if (recordar) await guardarSesionDB(SESSION_KEY_VECINO, { casa: res.casa, sessionToken: res.sessionToken, recordar: true });
+    if (recordar) await guardarSesionDB(SESSION_KEY_VECINO, { casa: res.casa, sessionToken: res.sessionToken, mirrorKeys: state.mirrorKeys, recordar: true });
     else await borrarSesionDB(SESSION_KEY_VECINO);
 
     await cargarVistaVecino();
     mostrarPantalla("vecino");
+    _activarRealtimeVecino(res.casa, state.mirrorKeys);
   } catch (err) { Swal.fire("Error de acceso", err.message, "error"); }
   finally { btn.disabled = false; btn.innerHTML = htmlOrig; }
 });
@@ -2138,13 +2145,16 @@ document.getElementById("formLoginAdmin").addEventListener("submit", async (e) =
     const res = await apiCall({ action: "validarAdmin", password });
     await _borrarSesionGuardiaDB();
     state.esAdmin = true; state.adminToken = res.sessionToken; state.casa = null; state.sessionToken = null;
+    state.mirrorKeys = res.mirrorKeys || null;
+    state.mirrorQrKey = null;
     document.getElementById("loginAdminPassInput").value = "";
-    if (recordar) await guardarSesionDB(SESSION_KEY_ADMIN, { sessionToken: res.sessionToken, recordar: true });
+    if (recordar) await guardarSesionDB(SESSION_KEY_ADMIN, { sessionToken: res.sessionToken, mirrorKeys: state.mirrorKeys, recordar: true });
     else await borrarSesionDB(SESSION_KEY_ADMIN);
     if (res.dataVersion) await actualizarVersionYLimpiar(res.dataVersion);
 
     await cargarVistaAdmin();
     mostrarPantalla("admin");
+    _activarRealtimeAdmin(state.mirrorKeys);
   } catch (err) { Swal.fire("Acceso denegado", err.message, "error"); }
   finally { btn.disabled = false; btn.innerHTML = htmlOrig; }
 });
@@ -2178,14 +2188,15 @@ document.getElementById("formLoginSeguridad").addEventListener("submit", async (
     await borrarSesionDB(SESSION_KEY_VECINO);
     await borrarSesionDB(SESSION_KEY_ADMIN);
     if (recordar) {
-      await _guardarSesionGuardiaDB(res.sessionToken, res.registros || [], res.directorio || []);
+      await _guardarSesionGuardiaDB(res.sessionToken, res.registros || [], res.directorio || [], res.mirrorKeys || null);
     } else {
       await _borrarSesionGuardiaDB();
       try {
         sessionStorage.setItem(GUARDIA_TEMP_KEY, JSON.stringify({
           sessionToken: res.sessionToken,
           registros: res.registros || [],
-          directorio: res.directorio || []
+          directorio: res.directorio || [],
+          mirrorKeys: res.mirrorKeys || null
         }));
       } catch (se) {}
     }
@@ -2219,11 +2230,14 @@ function cerrarSesion() {
     showCancelButton: true, confirmButtonText: "Sí, salir", cancelButtonText: "Cancelar", confirmButtonColor: "#e74c3c"
   }).then(async (r) => {
     if (r.isConfirmed) {
+      _detenerRealtime();
       const tokenARevocar = state.adminToken || state.sessionToken;
       if (tokenARevocar) apiCall({ action: "logout", sessionToken: tokenARevocar }).catch(() => {});
       await borrarTodasLasSesiones();
       if (state.casa) await borrarSesionDB("qr_residente_" + state.casa);
       state.casa = null; state.sessionToken = null; state.esAdmin = false; state.adminToken = null;
+      state.mirrorKeys = null; state.mirrorQrKey = null;
+      _mirrorColoniaData = null; _mirrorCasaData = null; _mirrorAdminLoaded = false;
       state.datosVecino = null; state.datosAdmin = { casas: [], pendientes: [], movimientos: [], config: { aportacionMensual: 300 } };
       state.perfilCompletadoEnSesion = false;
       _qrState.cargado = false; _qrState.miResidente = null; _qrState.visitantes = []; _qrState.historial = [];
@@ -2242,6 +2256,18 @@ function cerrarSesion() {
 async function _refrescarGenerico(btn, cargar) {
   btn.classList.add("spinning");
   try {
+    const vAntes = String(_versionLocal || "0");
+    const tieneMirror = !!(state.mirrorKeys && ((state.esAdmin && state.mirrorKeys.admin) || (state.casa && state.mirrorKeys.colonia && state.mirrorKeys.casa)));
+    if (tieneMirror) {
+      await cargar(true);
+      const cambioMirror = String(_versionLocal || "0") !== vAntes;
+      Swal.fire({
+        icon: cambioMirror ? "success" : "info",
+        title: cambioMirror ? "Datos actualizados" : "Todo al día",
+        timer: 1500, showConfirmButton: false, toast: true, position: "top-end"
+      });
+      return;
+    }
     const v = await obtenerVersionRemota();
     const cambio = String(v) !== _versionLocal;
     if (cambio) {
@@ -2258,31 +2284,59 @@ async function _refrescarGenerico(btn, cargar) {
 async function refrescarPanelVecino(btn) {
   if (!state.casa) return;
   await _refrescarGenerico(btn, cargarVistaVecino);
-  await cargarAvisos("VECINO", true);
+  if (!state.mirrorKeys || !state.mirrorKeys.colonia) {
+    await cargarAvisos("VECINO", true);
+  }
   if (!document.getElementById("vecinoTabAccesosQR").classList.contains("d-none-lc")) cargarAccesosQR(true);
   else _qrState.cargado = false;
 }
 async function refrescarPanelAdmin(btn) {
   if (!state.esAdmin) return;
   await _refrescarGenerico(btn, cargarVistaAdmin);
-  await cargarAvisos("ADMIN", true);
+  if (!state.mirrorKeys || !state.mirrorKeys.admin) {
+    await cargarAvisos("ADMIN", true);
+  }
 }
 
 // =========================================================================
-// AUTO-LOGIN CON OPTIMISTIC UI
+// AUTO-LOGIN CON OPTIMISTIC UI + LECTURA DIRECTA DESDE FIRESTORE
 // =========================================================================
 async function intentarAutoLogin() {
   const sesionAdmin = await obtenerSesionDB(SESSION_KEY_ADMIN);
   if (sesionAdmin) {
     try {
       let token = sesionAdmin.sessionToken;
+      let mKeys = sesionAdmin.mirrorKeys || null;
       if (!token && sesionAdmin.password) {
         const res = await apiCall({ action: "validarAdmin", password: sesionAdmin.password });
         token = res.sessionToken;
-        await guardarSesionDB(SESSION_KEY_ADMIN, { sessionToken: token, recordar: true });
+        mKeys = res.mirrorKeys || null;
+        await guardarSesionDB(SESSION_KEY_ADMIN, { sessionToken: token, mirrorKeys: mKeys, recordar: true });
       }
       if (token) {
         state.esAdmin = true; state.adminToken = token; state.casa = null; state.sessionToken = null;
+        state.mirrorKeys = mKeys; state.mirrorQrKey = null;
+
+        if (mKeys && mKeys.admin && await _cargarDesdeMirrorAdmin(false)) {
+          mostrarPantalla("admin");
+          _activarRealtimeAdmin(mKeys);
+          apiCall({ action: "validarAdmin", sessionToken: token }).then(async (res) => {
+            if (res && res.mirrorKeys && JSON.stringify(res.mirrorKeys) !== JSON.stringify(state.mirrorKeys)) {
+              state.mirrorKeys = res.mirrorKeys;
+              if (sesionAdmin.recordar) await guardarSesionDB(SESSION_KEY_ADMIN, { sessionToken: token, mirrorKeys: state.mirrorKeys, recordar: true });
+              _activarRealtimeAdmin(state.mirrorKeys);
+            }
+          }).catch(async (err) => {
+            if (err.message && (err.message.includes("expirada") || err.message.includes("incorrecta"))) {
+              _detenerRealtime();
+              await borrarSesionDB(SESSION_KEY_ADMIN);
+              state.esAdmin = false; state.adminToken = null; state.mirrorKeys = null;
+              mostrarPantalla("login"); Swal.fire("Sesión expirada", "Vuelve a iniciar sesión.", "info");
+            }
+          });
+          return true;
+        }
+
         const cacheCasas = await cacheGet("admin_casas");
         const cacheMovs = await cacheGet("admin_movs");
         if (cacheCasas && cacheMovs && cacheCasas.version === cacheMovs.version) {
@@ -2293,14 +2347,24 @@ async function intentarAutoLogin() {
           renderCasasAdmin(); renderMovimientosAdmin(); renderEgresosAdmin(); renderInteresesAdmin();
           actualizarStatsAdmin(); actualizarNavAnioEdoCuenta(); actualizarNavAnioMatriz();
           mostrarPantalla("admin");
+          _activarRealtimeAdmin(state.mirrorKeys);
 
           obtenerVersionRemota().then(async (v) => {
-            if (String(v) !== _versionLocal) { await actualizarVersionYLimpiar(v); await cargarVistaAdmin(true); }
-            else { await apiCall({ action: "validarAdmin", sessionToken: token }); }
+            const res = await apiCall({ action: "validarAdmin", sessionToken: token });
+            if (res && res.mirrorKeys) {
+              state.mirrorKeys = res.mirrorKeys;
+              if (sesionAdmin.recordar) await guardarSesionDB(SESSION_KEY_ADMIN, { sessionToken: token, mirrorKeys: state.mirrorKeys, recordar: true });
+              _activarRealtimeAdmin(state.mirrorKeys);
+            }
+            if (String(v) !== _versionLocal || state.mirrorKeys) {
+              if (String(v) !== _versionLocal) await actualizarVersionYLimpiar(v);
+              await cargarVistaAdmin(true);
+            }
           }).catch(async (err) => {
             if (err.message && (err.message.includes("expirada") || err.message.includes("incorrecta"))) {
+              _detenerRealtime();
               await borrarSesionDB(SESSION_KEY_ADMIN);
-              state.esAdmin = false; state.adminToken = null;
+              state.esAdmin = false; state.adminToken = null; state.mirrorKeys = null;
               mostrarPantalla("login"); Swal.fire("Sesión expirada", "Vuelve a iniciar sesión.", "info");
             }
           });
@@ -2308,9 +2372,14 @@ async function intentarAutoLogin() {
         }
         await apiCall({ action: "validarAdmin", sessionToken: token }).then(async (res) => {
           if (res.dataVersion) await actualizarVersionYLimpiar(res.dataVersion);
+          if (res.mirrorKeys) {
+            state.mirrorKeys = res.mirrorKeys;
+            if (sesionAdmin.recordar) await guardarSesionDB(SESSION_KEY_ADMIN, { sessionToken: token, mirrorKeys: state.mirrorKeys, recordar: true });
+          }
         });
         await cargarVistaAdmin(true);
         mostrarPantalla("admin");
+        _activarRealtimeAdmin(state.mirrorKeys);
         return true;
       }
     } catch (e) { await borrarSesionDB(SESSION_KEY_ADMIN); }
@@ -2320,36 +2389,71 @@ async function intentarAutoLogin() {
   if (sesionVecino && sesionVecino.casa) {
     try {
       let token = sesionVecino.sessionToken;
+      let mKeys = sesionVecino.mirrorKeys || null;
       if (!token && sesionVecino.password) {
         const res = await apiCall({ action: "login", casa: sesionVecino.casa, password: sesionVecino.password });
         token = res.sessionToken;
-        await guardarSesionDB(SESSION_KEY_VECINO, { casa: res.casa, sessionToken: token, recordar: true });
+        mKeys = res.mirrorKeys || null;
+        await guardarSesionDB(SESSION_KEY_VECINO, { casa: res.casa, sessionToken: token, mirrorKeys: mKeys, recordar: true });
       }
       if (token) {
         state.casa = sesionVecino.casa; state.sessionToken = token; state.esAdmin = false;
+        state.mirrorKeys = mKeys; state.mirrorQrKey = null;
         const hoy = new Date().getFullYear();
         state.anioVecino = hoy; state.anioMovVecino = hoy; state.anioMatrizVecino = hoy; state.anioEdoCuentaVecino = hoy;
+
+        if (mKeys && mKeys.colonia && mKeys.casa && await _cargarDesdeMirrorVecino(false)) {
+          mostrarPantalla("vecino");
+          _activarRealtimeVecino(state.casa, mKeys);
+          apiCall({ action: "validarSesion", casa: state.casa, sessionToken: token }).then(async (res) => {
+            if (res && res.mirrorKeys && JSON.stringify(res.mirrorKeys) !== JSON.stringify(state.mirrorKeys)) {
+              state.mirrorKeys = res.mirrorKeys;
+              if (sesionVecino.recordar) await guardarSesionDB(SESSION_KEY_VECINO, { casa: state.casa, sessionToken: token, mirrorKeys: state.mirrorKeys, recordar: true });
+              _activarRealtimeVecino(state.casa, state.mirrorKeys);
+            }
+            if (!res.perfilCompleto || res.debeCambiarPassword) {
+              state.perfilCompletadoEnSesion = false;
+              abrirPantallaCompletarPerfil(res.perfilCompleto, res.debeCambiarPassword);
+              mostrarPantalla("completarPerfil");
+            }
+          }).catch(async (err) => {
+            if (err.message && (err.message.includes("expirada") || err.message.includes("deshabilitada") || err.message.includes("incorrecta"))) {
+              _detenerRealtime();
+              await borrarSesionDB(SESSION_KEY_VECINO);
+              state.casa = null; state.sessionToken = null; state.mirrorKeys = null; state.mirrorQrKey = null;
+              mostrarPantalla("login"); Swal.fire("Sesión expirada", err.message, "info");
+            }
+          });
+          return true;
+        }
 
         const cacheDatos = await cacheGet("vecino_datos_" + state.casa);
         if (cacheDatos && cacheDatos.datos && cacheDatos.datos.nombre && cacheDatos.datos.email && cacheDatos.datos.telefono) {
           _versionLocal = cacheDatos.version;
           state.datosVecino = cacheDatos.datos; state.perfilCompletadoEnSesion = true;
           renderVecino(); mostrarPantalla("vecino");
+          _activarRealtimeVecino(state.casa, state.mirrorKeys);
 
           apiCall({ action: "validarSesion", casa: state.casa, sessionToken: token }).then(async (res) => {
+            if (res && res.mirrorKeys) {
+              state.mirrorKeys = res.mirrorKeys;
+              if (sesionVecino.recordar) await guardarSesionDB(SESSION_KEY_VECINO, { casa: state.casa, sessionToken: token, mirrorKeys: state.mirrorKeys, recordar: true });
+              _activarRealtimeVecino(state.casa, state.mirrorKeys);
+            }
             if (!res.perfilCompleto || res.debeCambiarPassword) {
               state.perfilCompletadoEnSesion = false;
               abrirPantallaCompletarPerfil(res.perfilCompleto, res.debeCambiarPassword);
               mostrarPantalla("completarPerfil"); return;
             }
-            if (String(res.dataVersion) !== _versionLocal) {
-              await actualizarVersionYLimpiar(res.dataVersion);
+            if (String(res.dataVersion) !== _versionLocal || state.mirrorKeys) {
+              if (String(res.dataVersion) !== _versionLocal) await actualizarVersionYLimpiar(res.dataVersion);
               await cargarVistaVecino(true);
             }
           }).catch(async (err) => {
             if (err.message && (err.message.includes("expirada") || err.message.includes("deshabilitada") || err.message.includes("incorrecta"))) {
+              _detenerRealtime();
               await borrarSesionDB(SESSION_KEY_VECINO);
-              state.casa = null; state.sessionToken = null;
+              state.casa = null; state.sessionToken = null; state.mirrorKeys = null; state.mirrorQrKey = null;
               mostrarPantalla("login"); Swal.fire("Sesión expirada", err.message, "info");
             }
           });
@@ -2358,13 +2462,20 @@ async function intentarAutoLogin() {
 
         const res = await apiCall({ action: "validarSesion", casa: state.casa, sessionToken: token });
         if (res.dataVersion) await actualizarVersionYLimpiar(res.dataVersion);
+        if (res.mirrorKeys) {
+          state.mirrorKeys = res.mirrorKeys;
+          if (sesionVecino.recordar) await guardarSesionDB(SESSION_KEY_VECINO, { casa: state.casa, sessionToken: token, mirrorKeys: state.mirrorKeys, recordar: true });
+        }
         if (!res.perfilCompleto || res.debeCambiarPassword) {
           state.perfilCompletadoEnSesion = false;
           abrirPantallaCompletarPerfil(res.perfilCompleto, res.debeCambiarPassword);
-          mostrarPantalla("completarPerfil"); return true;
+          mostrarPantalla("completarPerfil");
+          _activarRealtimeVecino(state.casa, state.mirrorKeys);
+          return true;
         }
         state.perfilCompletadoEnSesion = true;
         await cargarVistaVecino(true); mostrarPantalla("vecino");
+        _activarRealtimeVecino(state.casa, state.mirrorKeys);
         return true;
       }
     } catch (e) { await borrarSesionDB(SESSION_KEY_VECINO); }
@@ -2418,6 +2529,7 @@ async function guardarCompletarPerfil() {
   try {
     const resPerf = await apiCall({ action: "actualizarMiPerfil", casa: state.casa, sessionToken: state.sessionToken, nombre, email, telefono });
     if (resPerf.dataVersion) await actualizarVersionYLimpiar(resPerf.dataVersion);
+    _emitirRealtime(["tesoreria", "seguridad"], "casa_actualizada", resPerf?.dataVersion, state.casa);
     const datos = await apiCall({ action: "validarSesion", casa: state.casa, sessionToken: state.sessionToken });
     state.datosVecino = { nombre, email, telefono };
     if (datos.debeCambiarPassword) {
@@ -2455,6 +2567,7 @@ async function guardarCompletarPassword() {
 async function finalizarCompletarPerfil() {
   state.perfilCompletadoEnSesion = true; mostrarPantalla("vecino");
   await cargarVistaVecino(true);
+  _activarRealtimeVecino(state.casa, state.mirrorKeys);
   Swal.fire({ icon: "success", title: "¡Todo listo!", text: "Ya puedes usar la app.", timer: 1800, showConfirmButton: false });
 }
 
@@ -2464,25 +2577,121 @@ function cancelarCompletarPerfil() {
     icon: "warning", showCancelButton: true, confirmButtonText: "Sí, salir", cancelButtonText: "Continuar aquí", confirmButtonColor: "#e74c3c"
   }).then(async (r) => {
     if (r.isConfirmed) {
+      _detenerRealtime();
       if (state.sessionToken) apiCall({ action: "logout", sessionToken: state.sessionToken }).catch(() => {});
       await borrarTodasLasSesiones();
       if (state.casa) await borrarSesionDB("qr_residente_" + state.casa);
-      state.casa = null; state.sessionToken = null; state.datosVecino = null; state.perfilCompletadoEnSesion = false;
+      state.casa = null; state.sessionToken = null; state.mirrorKeys = null; state.mirrorQrKey = null;
+      _mirrorColoniaData = null; _mirrorCasaData = null; _mirrorAdminLoaded = false;
+      state.datosVecino = null; state.perfilCompletadoEnSesion = false;
       mostrarPantalla("login");
     }
   });
 }
 
 // =========================================================================
-// VISTA VECINO
+// COMPOSICIÓN DESDE ESPEJO FIRESTORE + VISTA VECINO
 // =========================================================================
+let _mirrorColoniaData = null;
+let _mirrorCasaData = null;
+let _mirrorAdminLoaded = false;
+
+async function _aplicarMirrorVecino(colSnap, casSnap) {
+  if (!state.casa || state.esAdmin) return false;
+  if (!colSnap || !colSnap.exists || !casSnap || !casSnap.exists) return false;
+  const col = colSnap.payload || {};
+  const cas = casSnap.payload || {};
+  const dVer = String(Math.max(Number(casSnap.dataVersion) || 0, Number(colSnap.dataVersion) || 0) || "0");
+
+  if (cas.estado && cas.estado !== "Activa") {
+    _detenerRealtime();
+    await borrarSesionDB(SESSION_KEY_VECINO);
+    state.casa = null; state.sessionToken = null; state.mirrorKeys = null; state.mirrorQrKey = null;
+    mostrarPantalla("login");
+    Swal.fire("Cuenta deshabilitada", "Tu cuenta de casa fue deshabilitada.", "warning");
+    return false;
+  }
+
+  _mirrorColoniaData = col;
+  _mirrorCasaData = cas;
+
+  const perfilComp = !!(cas.nombre && cas.email && cas.telefono);
+  if (!perfilComp || cas.debeCambiarPassword) {
+    state.perfilCompletadoEnSesion = false;
+    abrirPantallaCompletarPerfil(perfilComp, !!cas.debeCambiarPassword);
+    mostrarPantalla("completarPerfil");
+    return true;
+  }
+
+  const versionCambio = dVer !== String(_versionLocal || "0");
+  await actualizarVersionYLimpiar(dVer);
+
+  const misDatos = {
+    ...cas,
+    globales: col.globales || [],
+    config: col.config || { aportacionMensual: 300 },
+    dashboard: col.dashboard || { totalAportaciones: 0, totalIntereses: 0, totalEgresos: 0, saldoActual: 0 },
+    avisos: Array.isArray(col.avisos) ? col.avisos : [],
+    dataVersion: dVer
+  };
+
+  state.datosVecino = misDatos;
+  state.perfilCompletadoEnSesion = true;
+  await cacheSet("vecino_datos_" + state.casa, misDatos, dVer);
+
+  if (Array.isArray(misDatos.avisos)) {
+    _guardarAvisosCacheLocal(misDatos.avisos, true);
+    _avisosSincronizadosEnSesion = true;
+    _renderizarAvisos("VECINO", _leerAvisosCacheLocal());
+  }
+
+  renderVecino();
+
+  const tabMat = document.getElementById("vecinoTabMatriz");
+  if (tabMat && !tabMat.classList.contains("d-none-lc") && col.matrizActual && Number(state.anioMatrizVecino) === Number(col.matrizActual.anio)) {
+    renderMatrizGenerica("matrizVecinoContenedor", col.matrizActual);
+  }
+  const tabMov = document.getElementById("vecinoTabMovimientos");
+  if (versionCambio && tabMov && !tabMov.classList.contains("d-none-lc")) {
+    cargarMovimientosVecino();
+  }
+  return true;
+}
+
+async function _cargarDesdeMirrorVecino(desdeServidor = false) {
+  if (!state.casa || state.esAdmin || !state.mirrorKeys || !state.mirrorKeys.colonia || !state.mirrorKeys.casa) return false;
+  if (!window.__lcRealtime || typeof window.__lcRealtime.leerSnapshot !== "function") return false;
+  try {
+    const [colSnap, casSnap] = await Promise.all([
+      window.__lcRealtime.leerSnapshot(state.mirrorKeys.colonia, desdeServidor),
+      window.__lcRealtime.leerSnapshot(state.mirrorKeys.casa, desdeServidor)
+    ]);
+    return await _aplicarMirrorVecino(colSnap, casSnap);
+  } catch (e) {
+    return false;
+  }
+}
+
 async function cargarVistaVecino(forzar = false) {
   try {
+    if (state.mirrorKeys && state.mirrorKeys.colonia && state.mirrorKeys.casa) {
+      const okMirror = await _cargarDesdeMirrorVecino(!!forzar);
+      if (okMirror) return;
+    }
+
     const res = await apiCallCached({
       payload: { action: "obtenerMisDatos", casa: state.casa, sessionToken: state.sessionToken },
       cacheKey: "vecino_datos_" + state.casa,
       forzarRecarga: forzar
     });
+    if (res && res.mirrorKeys) {
+      state.mirrorKeys = res.mirrorKeys;
+      const ses = await obtenerSesionDB(SESSION_KEY_VECINO);
+      if (ses && ses.recordar) {
+        await guardarSesionDB(SESSION_KEY_VECINO, { casa: state.casa, sessionToken: state.sessionToken, mirrorKeys: state.mirrorKeys, recordar: true });
+      }
+      _activarRealtimeVecino(state.casa, state.mirrorKeys);
+    }
     state.datosVecino = res;
     if (Array.isArray(res.avisos)) {
       _guardarAvisosCacheLocal(res.avisos, true);
@@ -2700,8 +2909,12 @@ function cambiarSubtabVecino(sub, btn) {
 
 async function cargarMatrizVecino() {
   const container = document.getElementById("matrizVecinoContenedor");
-  container.innerHTML = `<div class="text-center p-4"><div class="spinner-border text-primary" role="status"></div></div>`;
   actualizarNavAnioMatrizVecino();
+  if (_mirrorColoniaData && _mirrorColoniaData.matrizActual && Number(state.anioMatrizVecino) === Number(_mirrorColoniaData.matrizActual.anio)) {
+    renderMatrizGenerica("matrizVecinoContenedor", _mirrorColoniaData.matrizActual);
+    return;
+  }
+  container.innerHTML = `<div class="text-center p-4"><div class="spinner-border text-primary" role="status"></div></div>`;
   try {
     const res = await apiCallCached({
       payload: { action: "vecinoObtenerMatrizEstado", casa: state.casa, sessionToken: state.sessionToken, anio: state.anioMatrizVecino },
@@ -2960,7 +3173,13 @@ async function guardarAportacion() {
     resetComprobanteAportacion();
     Swal.fire({ icon: "success", title: "¡Registrada!", html: esMultiple ? `Se enviaron <b>${cantidad} mes(es)</b>.<br>Quedan pendientes de aprobación.` : `Aportación de <b>${nombreMes(inicio)}</b> enviada.<br>Queda pendiente de aprobación.`, confirmButtonText: "Entendido" });
     if (res && res.dataVersion) await actualizarVersionYLimpiar(res.dataVersion);
-    if (esAdmin) await cargarVistaAdmin(true); else await cargarVistaVecino(true);
+    if (esAdmin) {
+      _emitirRealtime(["tesoreria", "casa_" + casaDestino], "pago_pendiente", res?.dataVersion, casaDestino);
+      await cargarVistaAdmin(true);
+    } else {
+      _emitirRealtime(["tesoreria"], "pago_pendiente", res?.dataVersion, state.casa);
+      await cargarVistaVecino(true);
+    }
   } catch (err) {
     hideLoading(); state.procesando.aportacion = false; btn.disabled = false; btn.innerHTML = htmlOrig;
     Swal.fire("Error", err.message || "No se pudo procesar.", "error");
@@ -3047,6 +3266,7 @@ async function guardarEdicionAportacion() {
     state.editandoAportacion = null; state.editandoComprobanteNuevo = null;
     Swal.fire({ icon: "success", title: "Aportación editada", html: `Se actualizaron <b>${meses.length} mes(es)</b>.<br><br><small style="color:#7f8c8d;">La aportación sigue <b>pendiente</b>. Apruébala desde Pendientes.</small>`, confirmButtonText: "Entendido" });
     if (res && res.dataVersion) await actualizarVersionYLimpiar(res.dataVersion);
+    _emitirRealtime(["tesoreria", "casa_" + casaDestino], "pago_editado", res?.dataVersion, casaDestino);
     await cargarVistaAdmin(true);
   } catch (err) {
     hideLoading(); state.procesando.edicion = false; btn.disabled = false; btn.innerHTML = htmlOrig;
@@ -3095,6 +3315,7 @@ async function guardarMiPerfil() {
   try {
     const res = await apiCall({ action: "actualizarMiPerfil", casa: state.casa, sessionToken: state.sessionToken, nombre, email, telefono });
     if (res.dataVersion) await actualizarVersionYLimpiar(res.dataVersion);
+    _emitirRealtime(["tesoreria", "seguridad"], "casa_actualizada", res?.dataVersion, state.casa);
     Swal.fire({ icon: "success", title: "Datos guardados", timer: 1800, showConfirmButton: false });
     await cargarVistaVecino(true);
   } catch (err) { Swal.fire("Error", err.message, "error"); }
@@ -3327,6 +3548,60 @@ function verComprobante(url, opciones = {}) {
 // =========================================================================
 // ADMIN
 // =========================================================================
+async function _aplicarMirrorAdmin(admSnap, movsCompletos, colSnap) {
+  if (!state.esAdmin || !admSnap || !admSnap.exists) return false;
+  const adm = admSnap.payload || {};
+  const dVer = String(admSnap.dataVersion || "0");
+  await actualizarVersionYLimpiar(dVer);
+
+  state.datosAdmin.casas = adm.casas || [];
+  state.datosAdmin.config = adm.config || { aportacionMensual: 300 };
+  state.datosAdmin.movimientos = Array.isArray(movsCompletos) ? movsCompletos : (adm.movimientos || []);
+  _mirrorAdminLoaded = true;
+
+  if (colSnap && colSnap.exists && colSnap.payload) {
+    _mirrorColoniaData = colSnap.payload;
+  }
+
+  await Promise.all([
+    cacheSet("admin_casas", { casas: state.datosAdmin.casas, config: state.datosAdmin.config }, _versionLocal),
+    cacheSet("admin_movs", { movimientos: state.datosAdmin.movimientos }, _versionLocal)
+  ]);
+
+  const avisosArr = Array.isArray(adm.avisos) ? adm.avisos : (_mirrorColoniaData && _mirrorColoniaData.avisos);
+  if (Array.isArray(avisosArr)) {
+    _guardarAvisosCacheLocal(avisosArr, true);
+    _avisosSincronizadosEnSesion = true;
+    _renderizarAvisos("ADMIN", _leerAvisosCacheLocal());
+  }
+
+  renderCasasAdmin(); renderMovimientosAdmin(); renderEgresosAdmin(); renderInteresesAdmin();
+  actualizarStatsAdmin(); actualizarNavAnioEdoCuenta(); actualizarNavAnioMatriz();
+
+  const tabEstado = document.getElementById("adminTabEstado");
+  if (tabEstado && !tabEstado.classList.contains("d-none-lc") && _mirrorColoniaData && _mirrorColoniaData.matrizActual && Number(state.anioMatrizAdmin) === Number(_mirrorColoniaData.matrizActual.anio)) {
+    state.matrizAdminData = _mirrorColoniaData.matrizActual;
+    renderMatrizGenerica("adminMatrizContenedor", state.matrizAdminData);
+    aplicarFiltroMatrizAdmin();
+  }
+  return true;
+}
+
+async function _cargarDesdeMirrorAdmin(desdeServidor = false) {
+  if (!state.esAdmin || !state.mirrorKeys || !state.mirrorKeys.admin) return false;
+  if (!window.__lcRealtime || typeof window.__lcRealtime.leerAdminSnapshot !== "function") return false;
+  try {
+    const [admRes, colSnap] = await Promise.all([
+      window.__lcRealtime.leerAdminSnapshot(state.mirrorKeys.admin, desdeServidor),
+      state.mirrorKeys.colonia ? window.__lcRealtime.leerSnapshot(state.mirrorKeys.colonia, desdeServidor) : Promise.resolve(null)
+    ]);
+    if (!admRes || !admRes.exists) return false;
+    return await _aplicarMirrorAdmin(admRes, admRes.movimientos, colSnap);
+  } catch (e) {
+    return false;
+  }
+}
+
 async function cargarVistaAdmin(forzar = false) {
   try {
     document.getElementById("pantallaLogin").classList.add("d-none-lc");
@@ -3338,6 +3613,11 @@ async function cargarVistaAdmin(forzar = false) {
     _consumirRutaPushPendiente();
     const hoy = new Date().getFullYear();
     state.anioMatrizAdmin = hoy; state.anioEdoCuentaAdmin = hoy;
+
+    if (state.mirrorKeys && state.mirrorKeys.admin) {
+      const okMirror = await _cargarDesdeMirrorAdmin(!!forzar);
+      if (okMirror) return;
+    }
 
     if (!forzar) {
       const cCasas = await cacheGet("admin_casas");
@@ -3354,6 +3634,14 @@ async function cargarVistaAdmin(forzar = false) {
 
     const todo = await apiCall({ action: "adminObtenerTodo", sessionToken: state.adminToken });
     if (todo.dataVersion) _versionLocal = String(todo.dataVersion);
+    if (todo.mirrorKeys) {
+      state.mirrorKeys = todo.mirrorKeys;
+      const sesAdm = await obtenerSesionDB(SESSION_KEY_ADMIN);
+      if (sesAdm && sesAdm.recordar) {
+        await guardarSesionDB(SESSION_KEY_ADMIN, { sessionToken: state.adminToken, mirrorKeys: state.mirrorKeys, recordar: true });
+      }
+      _activarRealtimeAdmin(state.mirrorKeys);
+    }
     state.datosAdmin.casas = todo.casas || [];
     state.datosAdmin.config = todo.config || { aportacionMensual: 300 };
     state.datosAdmin.movimientos = todo.movimientos || [];
@@ -3471,10 +3759,13 @@ async function aprobarGrupo(gid) {
   if (!conf.isConfirmed) return;
   showLoading(`Aprobando ${cant} meses...`);
   try {
+    const casaGrupo = String((grupo.movs[0] && grupo.movs[0].casa) || "").trim().toUpperCase();
     const res = await apiCall({ action: "adminAprobarGrupo", sessionToken: state.adminToken, movimientoIds: grupo.movs.map(m => m.id) });
     hideLoading();
     Swal.fire({ icon: "success", title: "¡Aprobados!", text: `Se aprobaron ${res.aprobados} de ${cant} mes(es).`, timer: 2400, showConfirmButton: false });
     if (res && res.dataVersion) await actualizarVersionYLimpiar(res.dataVersion);
+    const chsAprob = casaGrupo ? ["colonia", "casa_" + casaGrupo] : ["colonia"];
+    _emitirRealtime(chsAprob, "pago_aprobado", res?.dataVersion, casaGrupo);
     await cargarVistaAdmin(true);
   } catch (err) { hideLoading(); Swal.fire("Error", err.message, "error"); }
 }
@@ -3487,10 +3778,13 @@ async function rechazarGrupo(gid) {
   if (!isConfirmed) return;
   showLoading(`Rechazando ${cant} meses...`);
   try {
+    const casaGrupo = String((grupo.movs[0] && grupo.movs[0].casa) || "").trim().toUpperCase();
     const res = await apiCall({ action: "adminRechazarGrupo", sessionToken: state.adminToken, movimientoIds: grupo.movs.map(m => m.id), observacion: motivo });
     hideLoading();
     Swal.fire({ icon: "success", title: "Rechazados", text: `Se rechazaron ${res.rechazados} de ${cant} mes(es).`, timer: 2400, showConfirmButton: false });
     if (res && res.dataVersion) await actualizarVersionYLimpiar(res.dataVersion);
+    const chsRech = casaGrupo ? ["colonia", "casa_" + casaGrupo] : ["colonia"];
+    _emitirRealtime(chsRech, "pago_rechazado", res?.dataVersion, casaGrupo);
     await cargarVistaAdmin(true);
   } catch (err) { hideLoading(); Swal.fire("Error", err.message, "error"); }
 }
@@ -3498,12 +3792,16 @@ async function rechazarGrupo(gid) {
 async function aprobarMovimiento(movId) {
   const conf = await Swal.fire({ icon: "question", title: "¿Aprobar?", html: "Verifica que el depósito llegó.", showCancelButton: true, confirmButtonText: "Sí, aprobar", cancelButtonText: "Cancelar", confirmButtonColor: "#2ecc71" });
   if (!conf.isConfirmed) return;
+  const movObj = (state.datosAdmin.pendientes || []).find(m => String(m.id) === String(movId));
+  const casaMov = String((movObj && movObj.casa) || "").trim().toUpperCase();
   showLoading("Aprobando...");
   try {
     const res = await apiCall({ action: "adminAprobar", sessionToken: state.adminToken, movimientoId: movId });
     hideLoading();
     Swal.fire({ icon: "success", title: "Aprobado", text: res.mensaje, timer: 2200, showConfirmButton: false });
     if (res && res.dataVersion) await actualizarVersionYLimpiar(res.dataVersion);
+    const chsAprob = casaMov ? ["colonia", "casa_" + casaMov] : ["colonia"];
+    _emitirRealtime(chsAprob, "pago_aprobado", res?.dataVersion, casaMov);
     await cargarVistaAdmin(true);
   } catch (err) { hideLoading(); Swal.fire("Error", err.message, "error"); }
 }
@@ -3511,12 +3809,16 @@ async function aprobarMovimiento(movId) {
 async function rechazarMovimiento(movId) {
   const { value: motivo, isConfirmed } = await Swal.fire({ icon: "warning", title: "Rechazar", html: "Indica el motivo.", input: "textarea", inputPlaceholder: "Motivo", showCancelButton: true, confirmButtonText: "Rechazar", cancelButtonText: "Cancelar", confirmButtonColor: "#e74c3c", preConfirm: (txt) => (!txt || !txt.trim()) ? (Swal.showValidationMessage("Indica el motivo."), false) : txt.trim() });
   if (!isConfirmed) return;
+  const movObj = (state.datosAdmin.pendientes || []).find(m => String(m.id) === String(movId));
+  const casaMov = String((movObj && movObj.casa) || "").trim().toUpperCase();
   showLoading("Rechazando...");
   try {
     const res = await apiCall({ action: "adminRechazar", sessionToken: state.adminToken, movimientoId: movId, observacion: motivo });
     hideLoading();
     Swal.fire({ icon: "success", title: "Rechazado", timer: 2200, showConfirmButton: false });
     if (res && res.dataVersion) await actualizarVersionYLimpiar(res.dataVersion);
+    const chsRech = casaMov ? ["colonia", "casa_" + casaMov] : ["colonia"];
+    _emitirRealtime(chsRech, "pago_rechazado", res?.dataVersion, casaMov);
     await cargarVistaAdmin(true);
   } catch (err) { hideLoading(); Swal.fire("Error", err.message, "error"); }
 }
@@ -3560,6 +3862,7 @@ async function crearCasa() {
     document.getElementById("crearCasaInput").value = "";
     btn.innerHTML = '<i class="fas fa-plus"></i> Crear otra'; btn.disabled = false;
     if (res && res.dataVersion) await actualizarVersionYLimpiar(res.dataVersion);
+    _emitirRealtime(["colonia", "seguridad"], "casa_actualizada", res?.dataVersion, res.casa || casaInput);
     await cargarVistaAdmin(true);
   } catch (err) { Swal.fire("Error", err.message, "error"); btn.disabled = false; btn.innerHTML = '<i class="fas fa-plus"></i> Crear'; }
 }
@@ -3585,6 +3888,7 @@ async function confirmarResetPassword() {
     document.getElementById("resultadoResetCasa").innerHTML = `<div class="alert-lc success" style="flex-direction: column; align-items: flex-start; gap: 10px; margin-top: 14px;"><div style="font-weight: 700;"><i class="fas fa-check-circle me-1"></i> Contraseña reseteada</div><div style="background: #fff; padding: 14px; border-radius: 8px; width: 100%; text-align: center; border: 2px dashed var(--accent);"><div style="font-size: 1.6rem; font-weight: 800; color: var(--primary); letter-spacing: 3px; font-family: monospace;">${escapeHtml(res.passwordTemporal)}</div></div><button class="btn-lc btn-lc-ghost btn-lc-sm" onclick="copiarAlPortapapeles('${escapeHtml(res.passwordTemporal)}')" style="width: auto;"><i class="fas fa-copy"></i> Copiar</button></div>`;
     btn.innerHTML = '<i class="fas fa-check"></i> Listo';
     if (res && res.dataVersion) await actualizarVersionYLimpiar(res.dataVersion);
+    _emitirRealtime(["colonia", "casa_" + casaParaReset], "casa_actualizada", res?.dataVersion, casaParaReset);
     await cargarVistaAdmin(true);
   } catch (err) { Swal.fire("Error", err.message, "error"); btn.disabled = false; btn.innerHTML = '<i class="fas fa-redo"></i> Sí, resetear'; }
 }
@@ -3599,6 +3903,7 @@ async function toggleEstadoCasa(casa, estadoActual) {
     hideLoading();
     Swal.fire({ icon: "success", title: "Actualizado", text: res.mensaje, timer: 2000, showConfirmButton: false });
     if (res && res.dataVersion) await actualizarVersionYLimpiar(res.dataVersion);
+    _emitirRealtime(["colonia", "casa_" + casa, "seguridad"], "casa_actualizada", res?.dataVersion, casa);
     await cargarVistaAdmin(true);
   } catch (err) { hideLoading(); Swal.fire("Error", err.message, "error"); }
 }
@@ -3670,6 +3975,7 @@ async function guardarEgreso() {
     resetComprobanteEgreso();
     Swal.fire({ icon: "success", title: "Egreso registrado", text: `L. ${formatearLempiras(monto)}`, timer: 2400, showConfirmButton: false });
     if (res && res.dataVersion) await actualizarVersionYLimpiar(res.dataVersion);
+    _emitirRealtime(["colonia"], "egreso", res?.dataVersion, "");
     await cargarVistaAdmin(true);
   } catch (err) { Swal.fire("Error", err.message, "error"); }
   finally { state.procesando.egreso = false; btn.disabled = false; btn.innerHTML = htmlOrig; }
@@ -3702,6 +4008,7 @@ async function guardarInteres() {
     resetComprobanteInteres();
     Swal.fire({ icon: "success", title: "Interés registrado", text: `L. ${formatearLempiras(monto)}`, timer: 2400, showConfirmButton: false });
     if (res && res.dataVersion) await actualizarVersionYLimpiar(res.dataVersion);
+    _emitirRealtime(["colonia"], "interes", res?.dataVersion, "");
     await cargarVistaAdmin(true);
   } catch (err) { Swal.fire("Error", err.message, "error"); }
   finally { state.procesando.interes = false; btn.disabled = false; btn.innerHTML = htmlOrig; }
@@ -3709,8 +4016,14 @@ async function guardarInteres() {
 
 async function cargarMatrizAdmin() {
   const container = document.getElementById("adminMatrizContenedor");
-  container.innerHTML = `<div class="text-center p-4"><div class="spinner-border text-primary" role="status"></div></div>`;
   actualizarNavAnioMatriz();
+  if (_mirrorColoniaData && _mirrorColoniaData.matrizActual && Number(state.anioMatrizAdmin) === Number(_mirrorColoniaData.matrizActual.anio)) {
+    state.matrizAdminData = _mirrorColoniaData.matrizActual;
+    renderMatrizGenerica("adminMatrizContenedor", state.matrizAdminData);
+    aplicarFiltroMatrizAdmin();
+    return;
+  }
+  container.innerHTML = `<div class="text-center p-4"><div class="spinner-border text-primary" role="status"></div></div>`;
   try {
     const res = await apiCallCached({ payload: { action: "adminMatrizEstado", sessionToken: state.adminToken, anio: state.anioMatrizAdmin }, cacheKey: "admin_matriz_" + state.anioMatrizAdmin });
     state.matrizAdminData = res;
@@ -4212,6 +4525,29 @@ function _qrLoaderVisible(visible) {
   }
 }
 
+async function _aplicarMirrorQrVecino(snap) {
+  if (!state.casa || state.esAdmin || !snap || !snap.exists) return false;
+  const q = snap.payload || {};
+  if (!q.residente || !q.residente.token) return false;
+  const prevToken = _qrState.miResidente && _qrState.miResidente.token;
+  _qrState.miResidente = q.residente;
+  _qrState.visitantes = q.visitantes || [];
+  _qrState.historial = q.accesos || [];
+  _qrState.cargado = true;
+
+  const cacheKey = "qr_residente_" + state.casa;
+  if (prevToken !== q.residente.token || !_qrState.dataUrls[q.residente.token]) {
+    const qrDataUrl = await _generarQRDataUrl(q.residente.token);
+    await guardarSesionDB(cacheKey, { residente: q.residente, qrDataUrl, mirrorQrKey: state.mirrorQrKey || null });
+    await renderMiQRResidente();
+  } else {
+    _qrLoaderVisible(false);
+  }
+  renderQRVisitantes();
+  renderHistorialQR();
+  return true;
+}
+
 async function cargarAccesosQR(forzar = false) {
   if (!state.casa) return;
   if (_qrState.cargado && !forzar) return;
@@ -4219,16 +4555,30 @@ async function cargarAccesosQR(forzar = false) {
   const cacheKey = "qr_residente_" + state.casa;
   let tieneCacheLocal = false;
 
-  if (!forzar) {
-    const cachedQR = await obtenerSesionDB(cacheKey);
-    if (cachedQR && cachedQR.residente && cachedQR.residente.token) {
-      _qrState.miResidente = cachedQR.residente;
-      if (cachedQR.qrDataUrl) {
-        _qrState.dataUrls[cachedQR.residente.token] = cachedQR.qrDataUrl;
-      }
-      await renderMiQRResidente();
-      tieneCacheLocal = true;
+  const cachedQR = await obtenerSesionDB(cacheKey);
+  if (cachedQR && cachedQR.mirrorQrKey && !state.mirrorQrKey) {
+    state.mirrorQrKey = cachedQR.mirrorQrKey;
+    if (window.__lcRealtime && typeof window.__lcRealtime.activarQrVecino === "function") {
+      window.__lcRealtime.activarQrVecino(state.mirrorQrKey);
     }
+  }
+
+  if (!forzar && cachedQR && cachedQR.residente && cachedQR.residente.token) {
+    _qrState.miResidente = cachedQR.residente;
+    if (cachedQR.qrDataUrl) {
+      _qrState.dataUrls[cachedQR.residente.token] = cachedQR.qrDataUrl;
+    }
+    await renderMiQRResidente();
+    tieneCacheLocal = true;
+  }
+
+  if (state.mirrorQrKey && window.__lcRealtime && typeof window.__lcRealtime.leerSnapshot === "function") {
+    try {
+      const snapQR = await window.__lcRealtime.leerSnapshot(state.mirrorQrKey, !!forzar);
+      if (await _aplicarMirrorQrVecino(snapQR)) {
+        return;
+      }
+    } catch (e) {}
   }
 
   if (!tieneCacheLocal) _qrLoaderVisible(true);
@@ -4236,17 +4586,23 @@ async function cargarAccesosQR(forzar = false) {
   try {
     const res = await apiQR({ action: "qrObtenerPanelVecino", casa: state.casa, sessionToken: state.sessionToken });
     const tokenCambio = !_qrState.miResidente || _qrState.miResidente.token !== res.residente.token;
+    if (res && res.mirrorKeys && res.mirrorKeys.qrVecino) {
+      state.mirrorQrKey = res.mirrorKeys.qrVecino;
+      if (window.__lcRealtime && typeof window.__lcRealtime.activarQrVecino === "function") {
+        window.__lcRealtime.activarQrVecino(state.mirrorQrKey);
+      }
+    }
 
     _qrState.miResidente = res.residente;
     _qrState.visitantes = res.visitantes || [];
     _qrState.historial = res.accesos || [];
     _qrState.cargado = true;
 
-    if (tokenCambio || !tieneCacheLocal || !_qrState.dataUrls[res.residente.token]) {
-      const qrDataUrl = await _generarQRDataUrl(res.residente.token);
-      await guardarSesionDB(cacheKey, { residente: res.residente, qrDataUrl });
-      await renderMiQRResidente();
-    }
+    const qrDataUrl = (tokenCambio || !tieneCacheLocal || !_qrState.dataUrls[res.residente.token])
+      ? await _generarQRDataUrl(res.residente.token)
+      : _qrState.dataUrls[res.residente.token];
+    await guardarSesionDB(cacheKey, { residente: res.residente, qrDataUrl, mirrorQrKey: state.mirrorQrKey || null });
+    await renderMiQRResidente();
 
     renderQRVisitantes();
     renderHistorialQR();
@@ -4365,6 +4721,7 @@ async function crearQRVisitante() {
     const res = await apiQR({ action: "qrCrearVisitante", casa: state.casa, sessionToken: state.sessionToken, nombreVisitante: nombre, placa, cantidadPersonas: personas, duracionHoras: duracion, multiuso, notas });
     bootstrap.Modal.getInstance(document.getElementById("modalQRVisitante"))?.hide();
     _qrState.visitantes.unshift(res); renderQRVisitantes(); hideLoading();
+    _emitirRealtime(["seguridad", "casa_" + state.casa], "qr_visitante", _versionLocal, state.casa);
     verQRVisitante(res.id);
   } catch (err) { hideLoading(); Swal.fire("Error", err.message, "error"); }
   finally { _qrState.procesando = false; btn.disabled = false; btn.innerHTML = htmlOrig; }
@@ -4414,6 +4771,7 @@ async function guardarEdicionQRVisitante() {
     const idx = _qrState.visitantes.findIndex(x => String(x.id) === String(id));
     if (idx !== -1) _qrState.visitantes[idx] = actualizado;
     renderQRVisitantes(); hideLoading();
+    _emitirRealtime(["seguridad", "casa_" + state.casa], "qr_visitante", _versionLocal, state.casa);
     Swal.fire({ icon: "success", title: "QR actualizado", timer: 1600, showConfirmButton: false });
   } catch (err) { hideLoading(); Swal.fire("Error", err.message, "error"); }
   finally { _qrState.procesando = false; btn.disabled = false; btn.innerHTML = htmlOrig; }
@@ -4427,6 +4785,7 @@ async function revocarQRVisitante(id) {
   try {
     await apiQR({ action: "qrRevocarVisitante", casa: state.casa, sessionToken: state.sessionToken, id });
     await _recargarSoloVisitantes(); hideLoading();
+    _emitirRealtime(["seguridad", "casa_" + state.casa], "qr_visitante", _versionLocal, state.casa);
     Swal.fire({ icon: "success", title: "Deshabilitado", timer: 1500, showConfirmButton: false });
   } catch (err) { hideLoading(); Swal.fire("Error", err.message, "error"); }
   finally { _qrState.procesando = false; }
@@ -4443,6 +4802,7 @@ async function eliminarQRVisitante(id) {
     await apiQR({ action: "qrEliminarVisitante", casa: state.casa, sessionToken: state.sessionToken, id });
     _qrState.visitantes = _qrState.visitantes.filter(x => String(x.id) !== String(id));
     renderQRVisitantes(); hideLoading();
+    _emitirRealtime(["seguridad", "casa_" + state.casa], "qr_visitante", _versionLocal, state.casa);
     Swal.fire({ icon: "success", title: "Eliminado", timer: 1500, showConfirmButton: false });
   } catch (err) { hideLoading(); Swal.fire("Error", err.message, "error"); }
   finally { _qrState.procesando = false; }
@@ -4460,6 +4820,7 @@ async function regenerarMiQRResidente() {
     await guardarSesionDB("qr_residente_" + state.casa, { residente: nuevoResidente, qrDataUrl });
     await renderMiQRResidente();
     hideLoading();
+    _emitirRealtime(["seguridad", "casa_" + state.casa], "qr_residente", _versionLocal, state.casa);
     Swal.fire({ icon: "success", title: "QR actualizado", timer: 1500, showConfirmButton: false });
   } catch (err) { hideLoading(); _qrLoaderVisible(false); Swal.fire("Error", err.message, "error"); }
   finally { _qrState.procesando = false; }
@@ -4874,6 +5235,18 @@ async function cargarAvisos(rol, forzar = false, btnEl = null) {
   }
 
   try {
+    if (state.mirrorKeys && state.mirrorKeys.colonia && window.__lcRealtime && typeof window.__lcRealtime.leerSnapshot === "function") {
+      const snapCol = await window.__lcRealtime.leerSnapshot(state.mirrorKeys.colonia, !!forzar);
+      if (snapCol && snapCol.exists && snapCol.payload && Array.isArray(snapCol.payload.avisos)) {
+        const listaMir = _guardarAvisosCacheLocal(snapCol.payload.avisos, true);
+        _avisosSincronizadosEnSesion = true;
+        _renderizarAvisos(rol, listaMir);
+        if (btnEl) {
+          Swal.fire({ icon: "success", title: "Avisos actualizados", timer: 1300, showConfirmButton: false, toast: true, position: "top-end" });
+        }
+        return;
+      }
+    }
     const payload = rol === "ADMIN"
       ? { action: "listarAvisos", rol: "ADMIN", sessionToken: state.adminToken }
       : { action: "listarAvisos", rol: "VECINO", casa: state.casa, sessionToken: state.sessionToken };
@@ -5059,6 +5432,7 @@ async function publicarAvisoDesdeModal() {
     const inst = bootstrap.Modal.getInstance(modalEl);
     if (inst) inst.hide();
     _limpiarImagenAvisoModal();
+    _emitirRealtime(["colonia"], "aviso_nuevo", res?.dataVersion, "");
 
     Swal.fire("¡Publicado!", `Aviso enviado por notificación push a ${res.pushEnviados || 0} dispositivo(s).`, "success");
   } catch (err) {
@@ -5086,11 +5460,585 @@ async function eliminarAvisoAdmin(id) {
     const filtrada = _leerAvisosCacheLocal().filter(a => a.id !== id);
     _guardarAvisosCacheLocal(filtrada, true);
     _renderizarAvisos("ADMIN", filtrada);
+    _emitirRealtime(["colonia"], "aviso_eliminado", res?.dataVersion, "");
     Swal.fire({ icon: "success", title: "Aviso eliminado", timer: 1400, showConfirmButton: false, toast: true, position: "top-end" });
   } catch (err) { Swal.fire("Error", err.message, "error"); }
 }
 
-console.log("La Concordia - App v30 cargada");
+// =========================================================================
+// PUENTE DE SINCRONIZACIÓN EN TIEMPO REAL (FIRESTORE SIGNAL BUS + ESPEJO)
+// =========================================================================
+window.__lcRealtimeDesiredRole = null;
+
+function _activarRealtimeVecino(casa, mirrorKeys = state.mirrorKeys) {
+  const c = String(casa || "").trim().toUpperCase();
+  if (!c) return;
+  const mk = mirrorKeys || state.mirrorKeys || null;
+  window.__lcRealtimeDesiredRole = { tipo: "vecino", casa: c, mirrorKeys: mk, mirrorQrKey: state.mirrorQrKey || null };
+  if (window.__lcRealtime && typeof window.__lcRealtime.activarVecino === "function") {
+    window.__lcRealtime.activarVecino(c, mk, state.mirrorQrKey || null);
+  }
+}
+
+function _activarRealtimeAdmin(mirrorKeys = state.mirrorKeys) {
+  const mk = mirrorKeys || state.mirrorKeys || null;
+  window.__lcRealtimeDesiredRole = { tipo: "admin", mirrorKeys: mk };
+  if (window.__lcRealtime && typeof window.__lcRealtime.activarAdmin === "function") {
+    window.__lcRealtime.activarAdmin(mk);
+  }
+}
+
+function _detenerRealtime() {
+  window.__lcRealtimeDesiredRole = null;
+  if (window.__lcRealtime && typeof window.__lcRealtime.detener === "function") {
+    window.__lcRealtime.detener();
+  }
+}
+
+function _emitirRealtime(channels, event, dataVersion, casa) {
+  if (window.__lcRealtime && typeof window.__lcRealtime.emitir === "function") {
+    window.__lcRealtime.emitir(channels, event, dataVersion, casa);
+  }
+}
+
+function _toastRealtime(icon, title, text = "") {
+  if (typeof Swal === "undefined") return;
+  try {
+    if (Swal.isVisible() && !document.querySelector(".swal2-toast")) return;
+    Swal.fire({
+      toast: true,
+      position: "top-end",
+      icon: icon || "info",
+      title,
+      text: text || undefined,
+      timer: 3200,
+      timerProgressBar: true,
+      showConfirmButton: false
+    });
+  } catch (e) {}
+}
+
+window.__lcOnMirrorUpdate = async function(kind, data) {
+  try {
+    if (state.esAdmin && (kind === "admin" || kind === "colonia")) {
+      if (kind === "admin") {
+        await _aplicarMirrorAdmin(data.admSnap, data.movimientos, data.colSnap || null);
+      } else if (kind === "colonia" && data.colSnap && data.colSnap.exists) {
+        _mirrorColoniaData = data.colSnap.payload || {};
+        if (Array.isArray(_mirrorColoniaData.avisos)) {
+          _guardarAvisosCacheLocal(_mirrorColoniaData.avisos, true);
+          _avisosSincronizadosEnSesion = true;
+          _renderizarAvisos("ADMIN", _leerAvisosCacheLocal());
+        }
+        const tabEstado = document.getElementById("adminTabEstado");
+        if (tabEstado && !tabEstado.classList.contains("d-none-lc") && _mirrorColoniaData.matrizActual && Number(state.anioMatrizAdmin) === Number(_mirrorColoniaData.matrizActual.anio)) {
+          state.matrizAdminData = _mirrorColoniaData.matrizActual;
+          renderMatrizGenerica("adminMatrizContenedor", state.matrizAdminData);
+          aplicarFiltroMatrizAdmin();
+        }
+      }
+      return;
+    }
+
+    if (state.casa && !state.esAdmin) {
+      if (kind === "qr_vecino" && data.qrvSnap) {
+        await _aplicarMirrorQrVecino(data.qrvSnap);
+        return;
+      }
+      if ((kind === "colonia" || kind === "casa") && data.colSnap && data.casSnap) {
+        await _aplicarMirrorVecino(data.colSnap, data.casSnap);
+      }
+    }
+  } catch (e) {
+    console.warn("Mirror update aviso:", e && e.message ? e.message : e);
+  }
+};
+
+window.__lcOnRealtimeSignal = async function(channel, sig) {
+  try {
+    const evento = String(sig.event || "");
+    const dv = String(sig.dataVersion || "0");
+    const casaSig = String(sig.casa || "").trim().toUpperCase();
+    const esDeAppsScript = sig.senderId === "apps-script";
+    const esMismaVersionLocal = esDeAppsScript && dv && dv !== "0" && dv === String(_versionLocal || "0");
+    const mirrorActivo = !!(window.__lcRealtime && typeof window.__lcRealtime.esMirrorActivo === "function" && window.__lcRealtime.esMirrorActivo());
+
+    if (state.esAdmin) {
+      if (esMismaVersionLocal && !evento.startsWith("qr_") && evento !== "recordatorio") {
+        return;
+      }
+      if (channel === "tesoreria") {
+        if (!mirrorActivo) {
+          if (dv && dv !== "0") await actualizarVersionYLimpiar(dv);
+          await cargarVistaAdmin(true);
+        }
+        if (evento === "pago_pendiente") {
+          _toastRealtime("info", "Nuevo pago pendiente", casaSig ? `Casa ${casaSig} envió un comprobante.` : "Nuevo comprobante recibido.");
+        } else if (evento === "casa_actualizada") {
+          _toastRealtime("info", "Datos actualizados", casaSig ? `Casa ${casaSig} actualizó su perfil.` : "");
+        }
+        return;
+      }
+      if (channel === "colonia") {
+        if (evento === "aviso_nuevo" || evento === "aviso_eliminado") {
+          if (!mirrorActivo) {
+            if (dv && dv !== "0") await actualizarVersionYLimpiar(dv);
+            await cargarAvisos("ADMIN", true);
+          }
+          return;
+        }
+        if (!mirrorActivo && dv && dv !== "0" && dv !== _versionLocal) {
+          await actualizarVersionYLimpiar(dv);
+          await cargarVistaAdmin(true);
+          const tabEstado = document.getElementById("adminTabEstado");
+          if (tabEstado && !tabEstado.classList.contains("d-none-lc")) cargarMatrizAdmin();
+        }
+        return;
+      }
+    }
+
+    if (state.casa && !state.esAdmin) {
+      const miCasa = String(state.casa).trim().toUpperCase();
+      if (esMismaVersionLocal && !evento.startsWith("qr_") && evento !== "recordatorio") {
+        return;
+      }
+      if (channel === "colonia") {
+        if (evento === "aviso_nuevo") {
+          if (!mirrorActivo) {
+            if (dv && dv !== "0") await actualizarVersionYLimpiar(dv);
+            await cargarAvisos("VECINO", true);
+          }
+          _toastRealtime("info", "Nuevo aviso publicado", "Revisa la pestaña de Avisos.");
+          return;
+        }
+        if (evento === "aviso_eliminado") {
+          if (!mirrorActivo) {
+            if (dv && dv !== "0") await actualizarVersionYLimpiar(dv);
+            await cargarAvisos("VECINO", true);
+          }
+          return;
+        }
+        if (dv && dv !== "0" && dv !== _versionLocal) {
+          if (!mirrorActivo) {
+            await actualizarVersionYLimpiar(dv);
+            await cargarVistaVecino(true);
+            const tabMov = document.getElementById("vecinoTabMovimientos");
+            const tabMat = document.getElementById("vecinoTabMatriz");
+            if (tabMov && !tabMov.classList.contains("d-none-lc")) cargarMovimientosVecino();
+            if (tabMat && !tabMat.classList.contains("d-none-lc")) cargarMatrizVecino();
+          }
+          if (evento === "egreso") _toastRealtime("info", "Nuevo egreso registrado", "Saldo de la colonia actualizado.");
+          else if (evento === "interes") _toastRealtime("success", "Interés registrado", "Saldo de la colonia actualizado.");
+        }
+        return;
+      }
+
+      if (channel === "casa_" + miCasa) {
+        if (evento === "pago_aprobado") {
+          if (!mirrorActivo) {
+            if (dv && dv !== "0") await actualizarVersionYLimpiar(dv);
+            await cargarVistaVecino(true);
+          }
+          _toastRealtime("success", "¡Tu pago fue aprobado!", "Tu saldo y calendario se actualizaron.");
+        } else if (evento === "pago_rechazado") {
+          if (!mirrorActivo) {
+            if (dv && dv !== "0") await actualizarVersionYLimpiar(dv);
+            await cargarVistaVecino(true);
+          }
+          _toastRealtime("warning", "Aportación rechazada", "Revisa el motivo en tu historial.");
+        } else if (evento === "pago_editado") {
+          if (!mirrorActivo) {
+            if (dv && dv !== "0") await actualizarVersionYLimpiar(dv);
+            await cargarVistaVecino(true);
+          }
+          _toastRealtime("info", "Pago actualizado", "Tesorería actualizó un registro de tu casa.");
+        } else if (evento === "casa_actualizada") {
+          if (!mirrorActivo) {
+            if (dv && dv !== "0") await actualizarVersionYLimpiar(dv);
+          }
+          try {
+            const chk = await apiCall({ action: "validarSesion", casa: miCasa, sessionToken: state.sessionToken });
+            if (!chk.perfilCompleto || chk.debeCambiarPassword) {
+              state.perfilCompletadoEnSesion = false;
+              abrirPantallaCompletarPerfil(chk.perfilCompleto, chk.debeCambiarPassword);
+              mostrarPantalla("completarPerfil");
+              return;
+            }
+            if (!mirrorActivo) await cargarVistaVecino(true);
+          } catch (err) {
+            if (err.message && (err.message.includes("expirada") || err.message.includes("deshabilitada") || err.message.includes("incorrecta"))) {
+              _detenerRealtime();
+              await borrarSesionDB(SESSION_KEY_VECINO);
+              state.casa = null; state.sessionToken = null; state.mirrorKeys = null; state.mirrorQrKey = null;
+              mostrarPantalla("login");
+              Swal.fire("Sesión finalizada", err.message, "info");
+            }
+          }
+        } else if (evento === "qr_acceso" || evento === "qr_visitante" || evento === "qr_residente") {
+          const qrMirrorActivo = !!(state.mirrorQrKey && window.__lcRealtime && typeof window.__lcRealtime.esQrMirrorActivo === "function" && window.__lcRealtime.esQrMirrorActivo());
+          if (!qrMirrorActivo) {
+            _qrState.cargado = false;
+            const tabQR = document.getElementById("vecinoTabAccesosQR");
+            if (tabQR && !tabQR.classList.contains("d-none-lc")) cargarAccesosQR(true);
+          }
+          if (evento === "qr_acceso") {
+            _toastRealtime("info", "Acceso QR registrado", `Se registró un ingreso para Casa ${miCasa}.`);
+          }
+        } else if (evento === "recordatorio") {
+          _toastRealtime("info", "Recordatorio de aportación", "Tienes una cuota mensual pendiente.");
+        }
+      }
+    }
+  } catch (e) {
+    console.warn("Realtime handler aviso:", e && e.message ? e.message : e);
+  }
+};
+
+window.__lcGetLocalVersion = () => _versionLocal;
+
+console.log("La Concordia - App v31 cargada");
+</script>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/11.4.0/firebase-app.js";
+import { getFirestore, doc, getDoc, getDocFromServer, setDoc, onSnapshot, serverTimestamp } from "https://www.gstatic.com/firebasejs/11.4.0/firebase-firestore.js";
+
+const firebaseConfig = {
+  projectId: "gen-lang-client-0303805292",
+  appId: "1:458742773917:web:47e20f47eab2fd5f64bc74",
+  apiKey: "AIzaSyAq-GkVUkhSBQKB8QeLYrbIjHAMAW6F-ww",
+  authDomain: "gen-lang-client-0303805292.firebaseapp.com",
+  firestoreDatabaseId: "ai-studio-concordia-522b4401-73b0-496c-9854-be65b5076ee5",
+  storageBucket: "gen-lang-client-0303805292.firebasestorage.app",
+  messagingSenderId: "458742773917"
+};
+
+const OperationType = {
+  CREATE: "create",
+  UPDATE: "update",
+  DELETE: "delete",
+  LIST: "list",
+  GET: "get",
+  WRITE: "write"
+};
+
+function handleFirestoreError(error, operationType, path) {
+  const errInfo = {
+    error: error instanceof Error ? error.message : String(error),
+    authInfo: {
+      userId: null,
+      email: null,
+      emailVerified: null,
+      isAnonymous: null,
+      tenantId: null,
+      providerInfo: []
+    },
+    operationType,
+    path
+  };
+  console.error("Firestore Error: ", JSON.stringify(errInfo));
+  throw new Error(JSON.stringify(errInfo));
+}
+
+const app = initializeApp(firebaseConfig);
+const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
+
+async function testConnection() {
+  try {
+    await getDocFromServer(doc(db, "test", "connection"));
+  } catch (error) {
+    if (error instanceof Error && error.message.includes("the client is offline")) {
+      console.error("Please check your Firebase configuration.");
+    }
+  }
+}
+testConnection();
+
+const senderId = "web-" + Math.random().toString(36).slice(2, 10) + "-" + Date.now().toString(36);
+let seqCounter = 0;
+let unsubscribers = [];
+let mirrorUnsubscribers = [];
+let qrUnsubscriber = null;
+const lastSeqByChannel = {};
+let signalQueue = Promise.resolve();
+let mirrorQueue = Promise.resolve();
+let mirrorActive = false;
+let qrMirrorActive = false;
+let lastColSnap = null;
+let lastCasSnap = null;
+let lastAdmSnap = null;
+let activeQrSnapId = "";
+
+function sanitizeVersion(v) {
+  const s = String(v == null ? "0" : v).replace(/\D/g, "");
+  return (s || "0").slice(0, 20);
+}
+
+function sanitizeCasa(c) {
+  return String(c || "").trim().toUpperCase().replace(/[^A-Z0-9-]/g, "").slice(0, 20);
+}
+
+function isAllowedChannel(ch) {
+  return ch === "colonia" || ch === "tesoreria" || ch === "seguridad" || /^casa_[A-Z0-9-]{1,20}$/.test(ch);
+}
+
+function isAllowedSnapId(id) {
+  return /^(col|cas|adm|seg|qrv)_[a-f0-9]{16,64}(_c\d{1,3})?$/.test(String(id || ""));
+}
+
+async function leerSnapshot(snapId, desdeServidor = false) {
+  if (!isAllowedSnapId(snapId)) return { exists: false };
+  try {
+    const ref = doc(db, "mirror_snapshots", snapId);
+    const snap = desdeServidor ? await getDocFromServer(ref) : await getDoc(ref);
+    if (!snap.exists()) return { exists: false };
+    const d = snap.data() || {};
+    return {
+      exists: true,
+      snapId: d.snapId || snapId,
+      kind: d.kind || "",
+      dataVersion: String(d.dataVersion || "0"),
+      payload: d.payload || {}
+    };
+  } catch (e) {
+    return { exists: false };
+  }
+}
+
+async function leerAdminSnapshot(admKey, desdeServidor = false) {
+  const main = await leerSnapshot(admKey, desdeServidor);
+  if (!main.exists) return main;
+  const p = main.payload || {};
+  const chunks = Number(p.chunks) || 0;
+  let movs = Array.isArray(p.movimientos) ? p.movimientos.slice() : [];
+  if (chunks > 0) {
+    const reqs = [];
+    for (let i = 1; i <= chunks; i++) {
+      reqs.push(leerSnapshot(`${admKey}_c${i}`, desdeServidor));
+    }
+    const parts = await Promise.all(reqs);
+    movs = [];
+    parts.forEach((pt) => {
+      if (pt && pt.exists && pt.payload && Array.isArray(pt.payload.movimientos)) {
+        movs = movs.concat(pt.payload.movimientos);
+      }
+    });
+  }
+  return {
+    exists: true,
+    snapId: main.snapId,
+    kind: main.kind,
+    dataVersion: main.dataVersion,
+    payload: p,
+    movimientos: movs
+  };
+}
+
+function detener() {
+  unsubscribers.forEach(fn => { try { fn(); } catch (e) {} });
+  unsubscribers = [];
+  mirrorUnsubscribers.forEach(fn => { try { fn(); } catch (e) {} });
+  mirrorUnsubscribers = [];
+  if (qrUnsubscriber) { try { qrUnsubscriber(); } catch (e) {} qrUnsubscriber = null; }
+  mirrorActive = false;
+  qrMirrorActive = false;
+  lastColSnap = null;
+  lastCasSnap = null;
+  lastAdmSnap = null;
+  activeQrSnapId = "";
+}
+
+function subscribeChannel(channelId) {
+  if (!isAllowedChannel(channelId)) return;
+  const path = `sync_channels/${channelId}`;
+  let inicializado = false;
+  const unsub = onSnapshot(doc(db, "sync_channels", channelId), (snap) => {
+    if (!snap.exists()) {
+      inicializado = true;
+      return;
+    }
+    const sig = snap.data() || {};
+    const seq = Number(sig.seq) || 0;
+    if (!inicializado) {
+      inicializado = true;
+      lastSeqByChannel[channelId] = seq;
+      if (!mirrorActive && channelId === "colonia" && sig.dataVersion && typeof window.__lcGetLocalVersion === "function") {
+        const rem = Number(sig.dataVersion) || 0;
+        const loc = Number(window.__lcGetLocalVersion()) || 0;
+        if (rem > loc && sig.senderId !== senderId) {
+          signalQueue = signalQueue.then(() => window.__lcOnRealtimeSignal(channelId, sig)).catch(() => {});
+        }
+      }
+      return;
+    }
+    if (seq === lastSeqByChannel[channelId]) return;
+    lastSeqByChannel[channelId] = seq;
+    if (sig.senderId === senderId) return;
+    signalQueue = signalQueue.then(() => window.__lcOnRealtimeSignal(channelId, sig)).catch(() => {});
+  }, (error) => {
+    try { handleFirestoreError(error, OperationType.GET, path); } catch (e) {}
+  });
+  unsubscribers.push(unsub);
+}
+
+function subscribeMirrorDoc(snapId, onDocData) {
+  if (!isAllowedSnapId(snapId)) return null;
+  let inicializado = false;
+  const unsub = onSnapshot(doc(db, "mirror_snapshots", snapId), (snap) => {
+    if (!snap.exists()) {
+      inicializado = true;
+      return;
+    }
+    const d = snap.data() || {};
+    const parsed = {
+      exists: true,
+      snapId: d.snapId || snapId,
+      kind: d.kind || "",
+      dataVersion: String(d.dataVersion || "0"),
+      payload: d.payload || {}
+    };
+    if (!inicializado) {
+      inicializado = true;
+      mirrorActive = true;
+      onDocData(parsed, true);
+      return;
+    }
+    mirrorActive = true;
+    onDocData(parsed, false);
+  }, () => {});
+  mirrorUnsubscribers.push(unsub);
+  return unsub;
+}
+
+function activarQrVecino(qrvKey) {
+  if (!isAllowedSnapId(qrvKey)) return;
+  if (activeQrSnapId === qrvKey && qrUnsubscriber) return;
+  if (qrUnsubscriber) { try { qrUnsubscriber(); } catch (e) {} qrUnsubscriber = null; }
+  activeQrSnapId = qrvKey;
+  let inicializado = false;
+  qrUnsubscriber = onSnapshot(doc(db, "mirror_snapshots", qrvKey), (snap) => {
+    if (!snap.exists()) {
+      inicializado = true;
+      return;
+    }
+    const d = snap.data() || {};
+    const parsed = {
+      exists: true,
+      snapId: d.snapId || qrvKey,
+      kind: d.kind || "qr_vecino",
+      dataVersion: String(d.dataVersion || "0"),
+      payload: d.payload || {}
+    };
+    qrMirrorActive = true;
+    if (!inicializado) {
+      inicializado = true;
+      if (parsed.dataVersion) {
+        mirrorQueue = mirrorQueue.then(() => window.__lcOnMirrorUpdate("qr_vecino", { qrvSnap: parsed })).catch(() => {});
+      }
+      return;
+    }
+    mirrorQueue = mirrorQueue.then(() => window.__lcOnMirrorUpdate("qr_vecino", { qrvSnap: parsed })).catch(() => {});
+  }, () => {});
+}
+
+function activarVecino(casa, mirrorKeys = null, qrvKey = null) {
+  detener();
+  const c = sanitizeCasa(casa);
+  if (!c) return;
+  subscribeChannel("colonia");
+  subscribeChannel("casa_" + c);
+
+  if (mirrorKeys && isAllowedSnapId(mirrorKeys.colonia) && isAllowedSnapId(mirrorKeys.casa)) {
+    subscribeMirrorDoc(mirrorKeys.colonia, (snap, isInit) => {
+      lastColSnap = snap;
+      if (lastCasSnap && (!isInit || Number(snap.dataVersion) > Number(window.__lcGetLocalVersion ? window.__lcGetLocalVersion() : 0))) {
+        mirrorQueue = mirrorQueue.then(() => window.__lcOnMirrorUpdate("colonia", { colSnap: lastColSnap, casSnap: lastCasSnap })).catch(() => {});
+      }
+    });
+    subscribeMirrorDoc(mirrorKeys.casa, (snap, isInit) => {
+      lastCasSnap = snap;
+      if (lastColSnap && (!isInit || Number(snap.dataVersion) > Number(window.__lcGetLocalVersion ? window.__lcGetLocalVersion() : 0))) {
+        mirrorQueue = mirrorQueue.then(() => window.__lcOnMirrorUpdate("casa", { colSnap: lastColSnap, casSnap: lastCasSnap })).catch(() => {});
+      }
+    });
+  }
+  if (qrvKey && isAllowedSnapId(qrvKey)) {
+    activarQrVecino(qrvKey);
+  }
+}
+
+function activarAdmin(mirrorKeys = null) {
+  detener();
+  subscribeChannel("tesoreria");
+  subscribeChannel("colonia");
+
+  if (mirrorKeys && isAllowedSnapId(mirrorKeys.admin)) {
+    const admKey = mirrorKeys.admin;
+    subscribeMirrorDoc(admKey, (snap, isInit) => {
+      lastAdmSnap = snap;
+      const locVer = Number(window.__lcGetLocalVersion ? window.__lcGetLocalVersion() : 0);
+      if (isInit && Number(snap.dataVersion) <= locVer) return;
+      mirrorQueue = mirrorQueue.then(async () => {
+        let movs = Array.isArray(snap.payload && snap.payload.movimientos) ? snap.payload.movimientos : [];
+        if (Number(snap.payload && snap.payload.chunks) > 0) {
+          const full = await leerAdminSnapshot(admKey, false);
+          if (full && full.exists) movs = full.movimientos;
+        }
+        await window.__lcOnMirrorUpdate("admin", { admSnap: snap, movimientos: movs, colSnap: lastColSnap });
+      }).catch(() => {});
+    });
+    if (isAllowedSnapId(mirrorKeys.colonia)) {
+      subscribeMirrorDoc(mirrorKeys.colonia, (snap, isInit) => {
+        lastColSnap = snap;
+        if (!isInit) {
+          mirrorQueue = mirrorQueue.then(() => window.__lcOnMirrorUpdate("colonia", { colSnap: snap })).catch(() => {});
+        }
+      });
+    }
+  }
+}
+
+function emitir(channels, event, dataVersion, casa = "") {
+  const list = Array.isArray(channels) ? channels : [channels];
+  const dv = sanitizeVersion(dataVersion);
+  const casaClean = sanitizeCasa(casa);
+  list.forEach((rawCh) => {
+    const ch = String(rawCh || "").trim();
+    if (!isAllowedChannel(ch)) return;
+    seqCounter += 1;
+    const seq = Date.now() * 10 + (seqCounter % 10);
+    const path = `sync_channels/${ch}`;
+    setDoc(doc(db, "sync_channels", ch), {
+      channel: ch,
+      event: String(event || "ping"),
+      dataVersion: dv,
+      casa: casaClean,
+      senderId,
+      seq,
+      updatedAt: serverTimestamp()
+    }).catch((error) => {
+      try { handleFirestoreError(error, OperationType.WRITE, path); } catch (e) {}
+    });
+  });
+}
+
+window.__lcRealtime = {
+  activarVecino,
+  activarAdmin,
+  activarQrVecino,
+  detener,
+  emitir,
+  leerSnapshot,
+  leerAdminSnapshot,
+  esMirrorActivo: () => mirrorActive,
+  esQrMirrorActivo: () => qrMirrorActive
+};
+
+if (window.__lcRealtimeDesiredRole) {
+  const r = window.__lcRealtimeDesiredRole;
+  if (r.tipo === "admin") activarAdmin(r.mirrorKeys || null);
+  else if (r.tipo === "vecino" && r.casa) activarVecino(r.casa, r.mirrorKeys || null, r.mirrorQrKey || null);
+}
 </script>
 
 </body>

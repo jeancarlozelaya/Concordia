@@ -5,14 +5,16 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>La Concordia · Seguridad</title>
 
-<link rel="icon" type="image/png" href="https://jeancarlozelaya.github.io/Concordia/icono.png">
-<link rel="apple-touch-icon" href="https://jeancarlozelaya.github.io/Concordia/icono.png">
-<link rel="preload" as="image" href="https://jeancarlozelaya.github.io/Concordia/icono.png">
+<link rel="icon" type="image/png" href="/icono.png">
+<link rel="apple-touch-icon" href="/icono.png">
+<link rel="preload" as="image" href="/icono.png">
 
 <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <link rel="preconnect" href="https://unpkg.com" crossorigin>
 <link rel="preconnect" href="https://script.google.com" crossorigin>
+<link rel="preconnect" href="https://www.gstatic.com" crossorigin>
+<link rel="preconnect" href="https://firestore.googleapis.com" crossorigin>
 
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
@@ -314,7 +316,7 @@ html, body {
 
 <div id="pantallaEspera">
   <div class="espera-logo">
-    <img src="https://jeancarlozelaya.github.io/Concordia/icono.png" alt="La Concordia">
+    <img src="/icono.png" alt="La Concordia">
   </div>
   <h1 class="espera-titulo">La Concordia</h1>
   <p class="espera-sub">Seguridad · Cargando...</p>
@@ -323,7 +325,7 @@ html, body {
 <div id="pantallaLogin" class="login-wrapper d-none-lc">
   <div class="login-card">
     <div class="login-logo">
-      <img src="https://jeancarlozelaya.github.io/Concordia/icono.png" alt="La Concordia" class="brand-logo-img">
+      <img src="/icono.png" alt="La Concordia" class="brand-logo-img">
       <h1 class="login-title">La Concordia</h1>
       <p class="login-subtitle">Control de Accesos · Seguridad</p>
     </div>
@@ -357,7 +359,7 @@ html, body {
 <div id="pantallaGuardia" class="d-none-lc">
   <div class="header">
     <div class="header-brand">
-      <img src="https://jeancarlozelaya.github.io/Concordia/icono.png" alt="La Concordia" class="header-logo-img">
+      <img src="/icono.png" alt="La Concordia" class="header-logo-img">
       <div>
         <div class="header-brand-title">La Concordia · Seguridad</div>
         <div class="header-brand-subtitle">Control de Accesos · Guardia</div>
@@ -518,6 +520,7 @@ window.__onBiometricChanged = function(rol, enabled) {
 
 let dbGuardia = null;
 let currentToken = "";
+let currentMirrorKeys = null;
 let sesionRecordada = false;
 let html5QrCode = null;
 let scannerActivo = false;
@@ -574,6 +577,7 @@ async function manejarSesionExpirada() {
   if (_expirandoSesion) return;
   _expirandoSesion = true;
   try {
+    _detenerRealtimeSeguridad();
     const tokenPrevio = currentToken;
     await cerrarEscaner();
     cerrarResultado();
@@ -582,6 +586,7 @@ async function manejarSesionExpirada() {
     await borrarDeDB(CACHE_HIST_KEY);
     await borrarDeDB(CACHE_DIR_KEY);
     currentToken = "";
+    currentMirrorKeys = null;
     sesionRecordada = false;
     directorioCache = [];
     historialCache = [];
@@ -656,12 +661,13 @@ document.getElementById("formLogin").addEventListener("submit", async (e) => {
     // 1 sola llamada inicializa sesión + historial + directorio
     const res = await apiQR({ action: "qrInicializarGuardia", password });
     currentToken = res.sessionToken;
+    currentMirrorKeys = res.mirrorKeys || null;
     sesionRecordada = !!recordar;
     historialCache = res.registros || [];
     directorioCache = res.directorio || [];
 
     if (recordar) {
-      await guardarEnDB(SESSION_KEY, { sessionToken: currentToken, recordar: true });
+      await guardarEnDB(SESSION_KEY, { sessionToken: currentToken, recordar: true, mirrorKeys: currentMirrorKeys });
       await guardarEnDB(CACHE_HIST_KEY, { registros: historialCache });
       await guardarEnDB(CACHE_DIR_KEY, { directorio: directorioCache });
     } else {
@@ -675,6 +681,7 @@ document.getElementById("formLogin").addEventListener("submit", async (e) => {
     renderDirectorio();
     inicializarBiometriaGuardia();
     mostrarPantalla("guardia");
+    _activarRealtimeSeguridad(currentMirrorKeys);
   } catch (err) {
     Swal.fire("Error", err.message, "error");
   } finally {
@@ -689,6 +696,7 @@ function cerrarSesion() {
     confirmButtonColor: "#e74c3c"
   }).then(async (r) => {
     if (r.isConfirmed) {
+      _detenerRealtimeSeguridad();
       const tokenPrevio = currentToken;
       await cerrarEscaner();
       cerrarResultado();
@@ -697,6 +705,7 @@ function cerrarSesion() {
       await borrarDeDB(CACHE_HIST_KEY);
       await borrarDeDB(CACHE_DIR_KEY);
       currentToken = "";
+      currentMirrorKeys = null;
       sesionRecordada = false;
       directorioCache = [];
       historialCache = [];
@@ -824,6 +833,8 @@ function validarManual() {
   validarToken(token);
 }
 
+let _ultimoValidarLocalMs = 0;
+
 async function validarToken(token) {
   Swal.fire({
     title: "Validando...",
@@ -832,11 +843,18 @@ async function validarToken(token) {
     didOpen: () => Swal.showLoading()
   });
   try {
+    _ultimoValidarLocalMs = Date.now();
     const res = await apiQR({ action: "qrValidar", sessionToken: currentToken, token, guardia: "Guardia" });
     Swal.close();
     mostrarResultado(res);
-    // Refrescar historial en segundo plano sin bloquear el resultado
-    cargarHistorial(true);
+    const casaEscaneada = String((res && res.datos && res.datos.casa) || "").trim().toUpperCase();
+    const chsQR = casaEscaneada ? ["seguridad", "casa_" + casaEscaneada] : ["seguridad"];
+    _ultimoValidarLocalMs = Date.now();
+    _emitirRealtimeSeguridad(chsQR, "qr_acceso", casaEscaneada);
+    const mirrorSegActivo = !!(window.__lcSegRealtime && typeof window.__lcSegRealtime.esMirrorActivo === "function" && window.__lcSegRealtime.esMirrorActivo());
+    if (!mirrorSegActivo) {
+      cargarHistorial(true);
+    }
   } catch (err) {
     Swal.close();
     if (esErrorSesionExpirada(err)) {
@@ -991,13 +1009,13 @@ async function cargarHistorial(silencioso = false) {
 }
 
 // ============ DIRECTORIO ============
-async function cargarDirectorio(background) {
+async function cargarDirectorio(background, forzar = false) {
   const cont = document.getElementById("directorioLista");
   if (!background && directorioCache.length === 0) {
     cont.innerHTML = '<div class="empty-state"><i class="fas fa-spinner fa-spin"></i><p>Cargando directorio...</p></div>';
   }
   try {
-    const res = await apiQR({ action: "qrListarDirectorio", sessionToken: currentToken });
+    const res = await apiQR({ action: "qrListarDirectorio", sessionToken: currentToken, forzar: !!forzar });
     directorioCache = res.directorio || [];
     if (sesionRecordada) await guardarEnDB(CACHE_DIR_KEY, { directorio: directorioCache });
     renderDirectorio();
@@ -1068,11 +1086,37 @@ function whatsappCasa(numero, casa) {
   window.open("https://wa.me/" + numero + "?text=" + mensaje, "_blank");
 }
 
+async function _aplicarMirrorSeguridad(snap) {
+  if (!currentToken || !snap || !snap.exists) return false;
+  const p = snap.payload || {};
+  historialCache = Array.isArray(p.registros) ? p.registros : [];
+  directorioCache = Array.isArray(p.directorio) ? p.directorio : [];
+  if (sesionRecordada) {
+    await guardarEnDB(CACHE_HIST_KEY, { registros: historialCache });
+    await guardarEnDB(CACHE_DIR_KEY, { directorio: directorioCache });
+  }
+  renderHistorial();
+  renderDirectorio();
+  return true;
+}
+
 // ============ REFRESCAR ============
 async function refrescarPanel(btn) {
   btn.classList.add("spinning");
   try {
+    if (currentMirrorKeys && currentMirrorKeys.seguridad && window.__lcSegRealtime && typeof window.__lcSegRealtime.leerSnapshot === "function") {
+      const snap = await window.__lcSegRealtime.leerSnapshot(currentMirrorKeys.seguridad, true);
+      if (await _aplicarMirrorSeguridad(snap)) {
+        Swal.fire({ icon: "success", title: "Actualizado", timer: 1200, showConfirmButton: false, toast: true, position: "top-end" });
+        return;
+      }
+    }
     const res = await apiQR({ action: "qrInicializarGuardia", sessionToken: currentToken });
+    if (res && res.mirrorKeys) {
+      currentMirrorKeys = res.mirrorKeys;
+      if (sesionRecordada) await guardarEnDB(SESSION_KEY, { sessionToken: currentToken, recordar: true, mirrorKeys: currentMirrorKeys });
+      _activarRealtimeSeguridad(currentMirrorKeys);
+    }
     historialCache = res.registros || [];
     directorioCache = res.directorio || [];
     if (sesionRecordada) {
@@ -1093,7 +1137,7 @@ async function refrescarPanel(btn) {
   }
 }
 
-// ============ AUTO-LOGIN CON OPTIMISTIC UI ============
+// ============ AUTO-LOGIN CON OPTIMISTIC UI + LECTURA DIRECTA FIRESTORE ============
 document.addEventListener("DOMContentLoaded", async () => {
   esModoAppUnificada();
   inicializarBiometriaGuardia();
@@ -1113,6 +1157,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         const temp = JSON.parse(tempSesRaw);
         if (temp && temp.sessionToken) {
           currentToken = String(temp.sessionToken);
+          currentMirrorKeys = temp.mirrorKeys || null;
           sesionRecordada = false;
           historialCache = Array.isArray(temp.registros) ? temp.registros : [];
           directorioCache = Array.isArray(temp.directorio) ? temp.directorio : [];
@@ -1125,6 +1170,7 @@ document.addEventListener("DOMContentLoaded", async () => {
           renderDirectorio();
           inicializarBiometriaGuardia();
           mostrarPantalla("guardia");
+          _activarRealtimeSeguridad(currentMirrorKeys);
           return;
         }
       } catch (e) {}
@@ -1134,25 +1180,51 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (ses && ses.recordar === true) {
       sesionRecordada = true;
       let token = ses.sessionToken;
+      currentMirrorKeys = ses.mirrorKeys || null;
       // Migración si venía de versión anterior con password
       if (!token && ses.password) {
         const res = await apiQR({ action: "qrInicializarGuardia", password: ses.password });
         token = res.sessionToken;
         currentToken = token;
+        currentMirrorKeys = res.mirrorKeys || null;
         historialCache = res.registros || [];
         directorioCache = res.directorio || [];
-        await guardarEnDB(SESSION_KEY, { sessionToken: token, recordar: true });
+        await guardarEnDB(SESSION_KEY, { sessionToken: token, recordar: true, mirrorKeys: currentMirrorKeys });
         await guardarEnDB(CACHE_HIST_KEY, { registros: historialCache });
         await guardarEnDB(CACHE_DIR_KEY, { directorio: directorioCache });
         renderHistorial();
         renderDirectorio();
         inicializarBiometriaGuardia();
         mostrarPantalla("guardia");
+        _activarRealtimeSeguridad(currentMirrorKeys);
         return;
       }
 
       if (token) {
         currentToken = token;
+
+        if (currentMirrorKeys && currentMirrorKeys.seguridad && window.__lcSegRealtime && typeof window.__lcSegRealtime.leerSnapshot === "function") {
+          const snapSeg = await window.__lcSegRealtime.leerSnapshot(currentMirrorKeys.seguridad, false);
+          if (await _aplicarMirrorSeguridad(snapSeg)) {
+            inicializarBiometriaGuardia();
+            mostrarPantalla("guardia");
+            _activarRealtimeSeguridad(currentMirrorKeys);
+
+            apiQR({ action: "validarPasswordSeguridad", sessionToken: token }).then(async (resVal) => {
+              if (resVal && resVal.mirrorKeys && JSON.stringify(resVal.mirrorKeys) !== JSON.stringify(currentMirrorKeys)) {
+                currentMirrorKeys = resVal.mirrorKeys;
+                await guardarEnDB(SESSION_KEY, { sessionToken: token, recordar: true, mirrorKeys: currentMirrorKeys });
+                _activarRealtimeSeguridad(currentMirrorKeys);
+              }
+            }).catch(async (err) => {
+              if (esErrorSesionExpirada(err)) {
+                await manejarSesionExpirada();
+              }
+            });
+            return;
+          }
+        }
+
         // Optimistic UI: mostrar datos en caché al instante si existen
         const [histDB, dirDB] = await Promise.all([leerDeDB(CACHE_HIST_KEY), leerDeDB(CACHE_DIR_KEY)]);
         if (histDB || dirDB) {
@@ -1162,9 +1234,15 @@ document.addEventListener("DOMContentLoaded", async () => {
           renderDirectorio();
           inicializarBiometriaGuardia();
           mostrarPantalla("guardia");
+          _activarRealtimeSeguridad(currentMirrorKeys);
 
-          // Actualizar en segundo plano
+          // Actualizar en segundo plano y obtener mirrorKeys si aún no se tenían
           apiQR({ action: "qrInicializarGuardia", sessionToken: token }).then(async (res) => {
+            if (res && res.mirrorKeys) {
+              currentMirrorKeys = res.mirrorKeys;
+              await guardarEnDB(SESSION_KEY, { sessionToken: token, recordar: true, mirrorKeys: currentMirrorKeys });
+              _activarRealtimeSeguridad(currentMirrorKeys);
+            }
             historialCache = res.registros || [];
             directorioCache = res.directorio || [];
             await guardarEnDB(CACHE_HIST_KEY, { registros: historialCache });
@@ -1181,6 +1259,10 @@ document.addEventListener("DOMContentLoaded", async () => {
 
         // Sin caché previo → inicializar en 1 llamada
         const res = await apiQR({ action: "qrInicializarGuardia", sessionToken: token });
+        if (res && res.mirrorKeys) {
+          currentMirrorKeys = res.mirrorKeys;
+          await guardarEnDB(SESSION_KEY, { sessionToken: token, recordar: true, mirrorKeys: currentMirrorKeys });
+        }
         historialCache = res.registros || [];
         directorioCache = res.directorio || [];
         await guardarEnDB(CACHE_HIST_KEY, { registros: historialCache });
@@ -1189,6 +1271,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         renderDirectorio();
         inicializarBiometriaGuardia();
         mostrarPantalla("guardia");
+        _activarRealtimeSeguridad(currentMirrorKeys);
         return;
       }
     }
@@ -1200,7 +1283,272 @@ document.addEventListener("DOMContentLoaded", async () => {
   mostrarPantalla("login");
 });
 
-console.log("La Concordia - Seguridad v3.4 cargada");
+// ============ PUENTE DE SINCRONIZACIÓN EN TIEMPO REAL ============
+window.__lcSeguridadRealtimeWanted = false;
+window.__lcSeguridadRealtimeMirrorKeys = null;
+
+function _activarRealtimeSeguridad(mirrorKeys = currentMirrorKeys) {
+  const mk = mirrorKeys || currentMirrorKeys || null;
+  window.__lcSeguridadRealtimeWanted = true;
+  window.__lcSeguridadRealtimeMirrorKeys = mk;
+  if (window.__lcSegRealtime && typeof window.__lcSegRealtime.activar === "function") {
+    window.__lcSegRealtime.activar(mk);
+  }
+}
+
+function _detenerRealtimeSeguridad() {
+  window.__lcSeguridadRealtimeWanted = false;
+  window.__lcSeguridadRealtimeMirrorKeys = null;
+  if (window.__lcSegRealtime && typeof window.__lcSegRealtime.detener === "function") {
+    window.__lcSegRealtime.detener();
+  }
+}
+
+function _emitirRealtimeSeguridad(channels, event, casa = "") {
+  if (window.__lcSegRealtime && typeof window.__lcSegRealtime.emitir === "function") {
+    window.__lcSegRealtime.emitir(channels, event, "1", casa);
+  }
+}
+
+function _toastRealtimeSeguridad(icon, title, text = "") {
+  if (typeof Swal === "undefined") return;
+  try {
+    if (Swal.isVisible() && !document.querySelector(".swal2-toast")) return;
+    Swal.fire({
+      toast: true,
+      position: "top-end",
+      icon: icon || "info",
+      title,
+      text: text || undefined,
+      timer: 2800,
+      timerProgressBar: true,
+      showConfirmButton: false
+    });
+  } catch (e) {}
+}
+
+window.__lcOnSeguridadMirrorUpdate = async function(snap) {
+  try {
+    await _aplicarMirrorSeguridad(snap);
+  } catch (e) {}
+};
+
+window.__lcOnSeguridadSignal = async function(sig) {
+  if (!currentToken) return;
+  const evento = String(sig.event || "");
+  const casaSig = String(sig.casa || "").trim().toUpperCase();
+  const mirrorSegActivo = !!(window.__lcSegRealtime && typeof window.__lcSegRealtime.esMirrorActivo === "function" && window.__lcSegRealtime.esMirrorActivo());
+  if (evento === "qr_acceso") {
+    if (sig.senderId === "apps-script" && (Date.now() - _ultimoValidarLocalMs) < 4000) return;
+    if (!mirrorSegActivo) {
+      await cargarHistorial(true);
+    }
+    _toastRealtimeSeguridad("info", "Nuevo acceso registrado", casaSig ? `Casa ${casaSig}` : "");
+  } else if (evento === "casa_actualizada") {
+    await cargarDirectorio(true, true);
+    _toastRealtimeSeguridad("info", "Directorio actualizado", casaSig ? `Datos de Casa ${casaSig} actualizados.` : "");
+  } else if (evento === "qr_visitante" || evento === "qr_residente") {
+    _toastRealtimeSeguridad("info", "Pase QR actualizado", casaSig ? `Casa ${casaSig} actualizó sus códigos QR.` : "");
+  }
+};
+
+console.log("La Concordia - Seguridad v3.5 cargada");
+</script>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/11.4.0/firebase-app.js";
+import { getFirestore, doc, getDoc, getDocFromServer, setDoc, onSnapshot, serverTimestamp } from "https://www.gstatic.com/firebasejs/11.4.0/firebase-firestore.js";
+
+const firebaseConfig = {
+  projectId: "gen-lang-client-0303805292",
+  appId: "1:458742773917:web:47e20f47eab2fd5f64bc74",
+  apiKey: "AIzaSyAq-GkVUkhSBQKB8QeLYrbIjHAMAW6F-ww",
+  authDomain: "gen-lang-client-0303805292.firebaseapp.com",
+  firestoreDatabaseId: "ai-studio-concordia-522b4401-73b0-496c-9854-be65b5076ee5",
+  storageBucket: "gen-lang-client-0303805292.firebasestorage.app",
+  messagingSenderId: "458742773917"
+};
+
+const OperationType = {
+  CREATE: "create",
+  UPDATE: "update",
+  DELETE: "delete",
+  LIST: "list",
+  GET: "get",
+  WRITE: "write"
+};
+
+function handleFirestoreError(error, operationType, path) {
+  const errInfo = {
+    error: error instanceof Error ? error.message : String(error),
+    authInfo: {
+      userId: null,
+      email: null,
+      emailVerified: null,
+      isAnonymous: null,
+      tenantId: null,
+      providerInfo: []
+    },
+    operationType,
+    path
+  };
+  console.error("Firestore Error: ", JSON.stringify(errInfo));
+  throw new Error(JSON.stringify(errInfo));
+}
+
+const app = initializeApp(firebaseConfig);
+const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
+
+async function testConnection() {
+  try {
+    await getDocFromServer(doc(db, "test", "connection"));
+  } catch (error) {
+    if (error instanceof Error && error.message.includes("the client is offline")) {
+      console.error("Please check your Firebase configuration.");
+    }
+  }
+}
+testConnection();
+
+const senderId = "seg-" + Math.random().toString(36).slice(2, 10) + "-" + Date.now().toString(36);
+let seqCounter = 0;
+let unsub = null;
+let unsubMirror = null;
+let lastSeq = null;
+let signalQueue = Promise.resolve();
+let mirrorQueue = Promise.resolve();
+let segMirrorActive = false;
+
+function sanitizeCasa(c) {
+  return String(c || "").trim().toUpperCase().replace(/[^A-Z0-9-]/g, "").slice(0, 20);
+}
+
+function isAllowedChannel(ch) {
+  return ch === "colonia" || ch === "tesoreria" || ch === "seguridad" || /^casa_[A-Z0-9-]{1,20}$/.test(ch);
+}
+
+function isAllowedSnapId(id) {
+  return /^(col|cas|adm|seg|qrv)_[a-f0-9]{16,64}$/.test(String(id || ""));
+}
+
+async function leerSnapshot(snapId, desdeServidor = false) {
+  if (!isAllowedSnapId(snapId)) return { exists: false };
+  try {
+    const ref = doc(db, "mirror_snapshots", snapId);
+    const snap = desdeServidor ? await getDocFromServer(ref) : await getDoc(ref);
+    if (!snap.exists()) return { exists: false };
+    const d = snap.data() || {};
+    return {
+      exists: true,
+      snapId: d.snapId || snapId,
+      kind: d.kind || "seguridad",
+      dataVersion: String(d.dataVersion || "0"),
+      payload: d.payload || {}
+    };
+  } catch (e) {
+    return { exists: false };
+  }
+}
+
+function detener() {
+  if (unsub) {
+    try { unsub(); } catch (e) {}
+    unsub = null;
+  }
+  if (unsubMirror) {
+    try { unsubMirror(); } catch (e) {}
+    unsubMirror = null;
+  }
+  segMirrorActive = false;
+  lastSeq = null;
+}
+
+function activar(mirrorKeys = null) {
+  detener();
+  const path = "sync_channels/seguridad";
+  let inicializado = false;
+  unsub = onSnapshot(doc(db, "sync_channels", "seguridad"), (snap) => {
+    if (!snap.exists()) {
+      inicializado = true;
+      return;
+    }
+    const sig = snap.data() || {};
+    const seq = Number(sig.seq) || 0;
+    if (!inicializado) {
+      inicializado = true;
+      lastSeq = seq;
+      return;
+    }
+    if (seq === lastSeq) return;
+    lastSeq = seq;
+    if (sig.senderId === senderId) return;
+    signalQueue = signalQueue.then(() => window.__lcOnSeguridadSignal(sig)).catch(() => {});
+  }, (error) => {
+    try { handleFirestoreError(error, OperationType.GET, path); } catch (e) {}
+  });
+
+  if (mirrorKeys && isAllowedSnapId(mirrorKeys.seguridad)) {
+    const segKey = mirrorKeys.seguridad;
+    let initMirror = false;
+    unsubMirror = onSnapshot(doc(db, "mirror_snapshots", segKey), (snap) => {
+      if (!snap.exists()) {
+        initMirror = true;
+        return;
+      }
+      const d = snap.data() || {};
+      const parsed = {
+        exists: true,
+        snapId: d.snapId || segKey,
+        kind: d.kind || "seguridad",
+        dataVersion: String(d.dataVersion || "0"),
+        payload: d.payload || {}
+      };
+      segMirrorActive = true;
+      if (!initMirror) {
+        initMirror = true;
+        mirrorQueue = mirrorQueue.then(() => window.__lcOnSeguridadMirrorUpdate(parsed)).catch(() => {});
+        return;
+      }
+      mirrorQueue = mirrorQueue.then(() => window.__lcOnSeguridadMirrorUpdate(parsed)).catch(() => {});
+    }, () => {});
+  }
+}
+
+function emitir(channels, event, dataVersion = "1", casa = "") {
+  const list = Array.isArray(channels) ? channels : [channels];
+  const casaClean = sanitizeCasa(casa);
+  const dv = String(dataVersion || "1").replace(/\D/g, "") || "1";
+  list.forEach((rawCh) => {
+    const ch = String(rawCh || "").trim();
+    if (!isAllowedChannel(ch)) return;
+    seqCounter += 1;
+    const seq = Date.now() * 10 + (seqCounter % 10);
+    const path = `sync_channels/${ch}`;
+    setDoc(doc(db, "sync_channels", ch), {
+      channel: ch,
+      event: String(event || "ping"),
+      dataVersion: dv.slice(0, 20),
+      casa: casaClean,
+      senderId,
+      seq,
+      updatedAt: serverTimestamp()
+    }).catch((error) => {
+      try { handleFirestoreError(error, OperationType.WRITE, path); } catch (e) {}
+    });
+  });
+}
+
+window.__lcSegRealtime = {
+  activar,
+  detener,
+  emitir,
+  leerSnapshot,
+  esMirrorActivo: () => segMirrorActive
+};
+
+if (window.__lcSeguridadRealtimeWanted) {
+  activar(window.__lcSeguridadRealtimeMirrorKeys || null);
+}
 </script>
 </body>
 </html>
