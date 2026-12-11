@@ -225,19 +225,7 @@ html, body {
 .resultado-fullscreen.naranja { background: linear-gradient(160deg, #d68910, #b9770e); }
 .resultado-fullscreen .res-icon { font-size: 5rem; text-align: center; margin-top: 36px; margin-bottom: 16px; text-shadow: 0 4px 20px rgba(0,0,0,0.4); }
 .resultado-fullscreen .res-title { font-size: 1.8rem; font-weight: 900; text-align: center; letter-spacing: 1px; margin-bottom: 10px; text-shadow: 0 2px 10px rgba(0,0,0,0.3); }
-.resultado-fullscreen .res-message { text-align: center; font-size: 1rem; opacity: 0.95; margin-bottom: 14px; }
-.resultado-fullscreen .res-push-pill {
-  align-self: center; display: inline-flex; align-items: center; gap: 7px;
-  background: rgba(255,255,255,0.2); border: 1px solid rgba(255,255,255,0.38);
-  padding: 6px 14px; border-radius: 20px; font-size: 0.8rem; font-weight: 700;
-  margin-bottom: 18px; backdrop-filter: blur(4px); text-align: center;
-}
-.resultado-fullscreen .res-push-pill.muted {
-  background: rgba(0,0,0,0.18); border-color: rgba(255,255,255,0.26); opacity: 0.92;
-}
-.resultado-fullscreen .res-push-pill.warn {
-  background: rgba(243,156,18,0.32); border-color: rgba(255,235,179,0.65);
-}
+.resultado-fullscreen .res-message { text-align: center; font-size: 1rem; opacity: 0.95; margin-bottom: 22px; }
 .resultado-fullscreen .res-datos {
   background: rgba(255,255,255,0.15); border-radius: var(--radius);
   padding: 18px; margin-bottom: 20px; backdrop-filter: blur(8px);
@@ -444,9 +432,6 @@ html, body {
   <div class="res-icon" id="resIcon"><i class="fas fa-check-circle"></i></div>
   <div class="res-title" id="resTitle">PERMITIDO</div>
   <div class="res-message" id="resMessage"></div>
-  <div class="res-push-pill d-none-lc" id="resPushPill">
-    <i class="fas fa-bell"></i> Residente notificado automáticamente
-  </div>
   <div class="res-datos" id="resDatos"></div>
   <button class="btn-cerrar" onclick="cerrarResultado()">
     <i class="fas fa-qrcode"></i> Escanear otro
@@ -839,7 +824,6 @@ let _ultimoSegOptimisticMs = 0;
 let _ultimoSegMirrorVersion = "";
 let _ultimoBoothVersion = "";
 let _qrBoothActivo = false;
-let _ultimoScanPushSeq = 0;
 
 function _horaActualHn() {
   try {
@@ -865,32 +849,6 @@ function _mapEstadoResultadoRegistro(res) {
   const msg = String((res && res.mensaje) || "").toLowerCase();
   if (msg.includes("formato")) return "FORMATO-INVALIDO";
   return "NO-EXISTE";
-}
-
-function _actualizarPushPillResultado(pi, pendiente = false) {
-  const pushPill = document.getElementById("resPushPill");
-  if (!pushPill) return;
-  pushPill.classList.remove("muted", "warn", "d-none-lc");
-  if (pendiente) {
-    pushPill.classList.add("muted");
-    pushPill.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Enviando aviso al residente...';
-    return;
-  }
-  if (!pi || pi.enviado) {
-    pushPill.innerHTML = '<i class="fas fa-bell"></i> Residente notificado automáticamente';
-  } else if (pi.motivo === "sin_dispositivos") {
-    pushPill.classList.add("muted");
-    pushPill.innerHTML = '<i class="fas fa-bell-slash"></i> Residente sin notificaciones activas';
-  } else if (pi.motivo === "sin_secreto") {
-    pushPill.classList.add("warn");
-    pushPill.innerHTML = '<i class="fas fa-exclamation-triangle"></i> Falta QR_WEBHOOK_SECRET en script QR';
-  } else if (pi.motivo === "no_autorizado") {
-    pushPill.classList.add("warn");
-    pushPill.innerHTML = '<i class="fas fa-exclamation-triangle"></i> QR_WEBHOOK_SECRET no coincide con Tesorería';
-  } else {
-    pushPill.classList.add("muted");
-    pushPill.innerHTML = '<i class="fas fa-exclamation-circle"></i> No se pudo enviar aviso push';
-  }
 }
 
 async function validarToken(token) {
@@ -926,10 +884,7 @@ async function validarToken(token) {
 
     const tipoNorm = String((res && res.tipo) || "").toLowerCase();
     const casaEscaneada = String((res && res.datos && res.datos.casa) || "").trim().toUpperCase();
-    const esPushPendiente = !!(usoFirestoreDirecto && res && res.estado === "permitido" && tipoNorm === "visitante" && casaEscaneada);
-    if (esPushPendiente) {
-      res.pushPendiente = true;
-    }
+    const enviarPushSilencioso = !!(usoFirestoreDirecto && res && res.estado === "permitido" && tipoNorm === "visitante" && casaEscaneada);
 
     Swal.close();
     mostrarResultado(res);
@@ -951,8 +906,7 @@ async function validarToken(token) {
       guardarEnDB(CACHE_HIST_KEY, { registros: historialCache }).catch(() => {});
     }
 
-    if (usoFirestoreDirecto && esPushPendiente) {
-      const scanPushSeq = ++_ultimoScanPushSeq;
+    if (enviarPushSilencioso) {
       apiQR({
         action: "qrNotificarPush",
         sessionToken: currentToken,
@@ -961,13 +915,7 @@ async function validarToken(token) {
         tipoPase: "VISITANTE",
         placa: (res.datos && res.datos.placa) || "",
         cantidadPersonas: (res.datos && res.datos.cantidadPersonas) || 1
-      }).then((pushRes) => {
-        if (scanPushSeq !== _ultimoScanPushSeq) return;
-        _actualizarPushPillResultado(pushRes && pushRes.pushInfo ? pushRes.pushInfo : { enviado: false, motivo: "error_red" });
-      }).catch(() => {
-        if (scanPushSeq !== _ultimoScanPushSeq) return;
-        _actualizarPushPillResultado({ enviado: false, motivo: "error_red" });
-      });
+      }).catch(() => {});
     } else if (!usoFirestoreDirecto && segKey && fsApi && typeof fsApi.registrarEnBoothDirecto === "function") {
       fsApi.registrarEnBoothDirecto(segKey, nuevoReg).catch(() => {});
     }
@@ -996,7 +944,6 @@ function mostrarResultado(res) {
   const iconEl = document.getElementById("resIcon");
   const titleEl = document.getElementById("resTitle");
   const messageEl = document.getElementById("resMessage");
-  const pushPill = document.getElementById("resPushPill");
   const datosEl = document.getElementById("resDatos");
 
   full.classList.remove("verde", "rojo", "naranja");
@@ -1018,20 +965,7 @@ function mostrarResultado(res) {
   vibrarResultado(res.estado);
   messageEl.textContent = res.mensaje || "";
 
-  // Mostrar estado real de la notificación push (inmediato o enviado en segundo plano)
   const tipoNorm = String(res.tipo || "").toLowerCase();
-  const mostrarPush = res.estado === "permitido" && tipoNorm === "visitante";
-  if (pushPill) {
-    if (!mostrarPush) {
-      pushPill.classList.remove("muted", "warn");
-      pushPill.classList.add("d-none-lc");
-    } else if (res.pushPendiente) {
-      _actualizarPushPillResultado(null, true);
-    } else {
-      _actualizarPushPillResultado(res.pushInfo, false);
-    }
-  }
-
   const d = res.datos;
   if (d) {
     const filas = [];
