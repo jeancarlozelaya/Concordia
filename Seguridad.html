@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>La Concordia · Seguridad</title>
 
-<link rel="icon" type="image/png" href="icono.png">
-<link rel="apple-touch-icon" href="icono.png">
-<link rel="preload" as="image" href="icono.png">
+<link rel="icon" type="image/png" href="./icono.png">
+<link rel="apple-touch-icon" href="./icono.png">
+<link rel="preload" as="image" href="./icono.png">
 
 <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
@@ -298,13 +298,18 @@ html, body {
 .dir-btn.wsp:hover { background: #25d366; color: #fff; transform: translateY(-2px); }
 .dir-btn:disabled { opacity: 0.35; cursor: not-allowed; transform: none; }
 .dir-sin-datos { font-size: 0.7rem; color: var(--danger); font-weight: 600; padding: 2px 8px; background: rgba(231,76,60,0.1); border-radius: 10px; display: inline-block; margin-top: 2px; }
+.offline-banner-lc { position: fixed; bottom: 14px; left: 14px; z-index: 250000; display: inline-flex; align-items: center; gap: 8px; background: #d68910; color: #fff; padding: 8px 14px; border-radius: 10px; font-size: 0.78rem; font-weight: 700; box-shadow: 0 6px 20px rgba(0,0,0,0.22); pointer-events: none; }
 </style>
 </head>
 <body>
 
+<div id="offlineBannerLc" class="offline-banner-lc d-none-lc">
+  <i class="fas fa-wifi"></i><span>Sin conexión · Modo respaldo</span>
+</div>
+
 <div id="pantallaEspera">
   <div class="espera-logo">
-    <img src="icono.png" alt="La Concordia">
+    <img src="./icono.png" alt="La Concordia">
   </div>
   <h1 class="espera-titulo">La Concordia</h1>
   <p class="espera-sub">Seguridad · Cargando...</p>
@@ -313,7 +318,7 @@ html, body {
 <div id="pantallaLogin" class="login-wrapper d-none-lc">
   <div class="login-card">
     <div class="login-logo">
-      <img src="icono.png" alt="La Concordia" class="brand-logo-img">
+      <img src="./icono.png" alt="La Concordia" class="brand-logo-img">
       <h1 class="login-title">La Concordia</h1>
       <p class="login-subtitle">Control de Accesos · Seguridad</p>
     </div>
@@ -347,7 +352,7 @@ html, body {
 <div id="pantallaGuardia" class="d-none-lc">
   <div class="header">
     <div class="header-brand">
-      <img src="icono.png" alt="La Concordia" class="header-logo-img">
+      <img src="./icono.png" alt="La Concordia" class="header-logo-img">
       <div>
         <div class="header-brand-title">La Concordia · Seguridad</div>
         <div class="header-brand-subtitle">Control de Accesos · Guardia</div>
@@ -445,6 +450,9 @@ const TEMP_SESSION_KEY = "LaConcordiaGuardiaTempSesion";
 const FROM_APP_KEY = "lc_seguridad_from_app";
 const CACHE_HIST_KEY = "GuardiaHistHoy";
 const CACHE_DIR_KEY = "GuardiaDirectorio";
+const CACHE_TOKENS_KEY = "GuardiaTokensRecientes";
+const QUEUE_PUSH_KEY = "GuardiaPushPendientes";
+const QUEUE_BOOTH_KEY = "GuardiaBoothPendientes";
 const DB_NAME = "LaConcordiaGuardiaDB";
 const DB_VERSION = 2;
 const STORE_SESION = "sesion";
@@ -552,6 +560,214 @@ function borrarDeDB(key) {
   });
 }
 
+// ============ CACHÉ OFFLINE + COLA DE REINTENTO EN CASETA ============
+function _actualizarEstadoConexionSegUI() {
+  const banner = document.getElementById("offlineBannerLc");
+  if (!banner) return;
+  const offline = typeof navigator !== "undefined" && navigator.onLine === false;
+  banner.classList.toggle("d-none-lc", !offline);
+}
+
+function _esErrorRedSeg(err) {
+  if (typeof navigator !== "undefined" && navigator.onLine === false) return true;
+  const msg = String((err && err.message) || err || "").toLowerCase();
+  return (
+    msg.includes("sin conexión") ||
+    msg.includes("tiempo de espera") ||
+    msg.includes("failed to fetch") ||
+    msg.includes("networkerror") ||
+    msg.includes("unavailable") ||
+    msg.includes("offline")
+  );
+}
+
+let _cacheTokenQueue = Promise.resolve();
+function _guardarTokenEnCacheLocal(tokSummary) {
+  if (!tokSummary || !tokSummary.token || !dbGuardia) return Promise.resolve();
+  _cacheTokenQueue = _cacheTokenQueue.then(async () => {
+    try {
+      const prev = await leerDeDB(CACHE_TOKENS_KEY);
+      const mapa = Object.assign({}, (prev && prev.items) || {});
+      mapa[tokSummary.token] = Object.assign({}, tokSummary, { updatedAtMs: Date.now() });
+      const entries = Object.entries(mapa)
+        .sort((a, b) => (Number((b[1] && b[1].updatedAtMs) || 0) - Number((a[1] && a[1].updatedAtMs) || 0)))
+        .slice(0, 150);
+      await guardarEnDB(CACHE_TOKENS_KEY, { items: Object.fromEntries(entries) });
+    } catch (e) {}
+  });
+  return _cacheTokenQueue;
+}
+window.__lcCacheTokenGuardia = _guardarTokenEnCacheLocal;
+
+async function _evaluarTokenOfflineLocal(tokenClean) {
+  if (!tokenClean || !dbGuardia) return null;
+  const prev = await leerDeDB(CACHE_TOKENS_KEY);
+  const mapa = (prev && prev.items) || {};
+  const tok = mapa[tokenClean];
+  if (!tok) return null;
+
+  const ahoraMs = Date.now();
+  const tipo = tok.tipo === "residente" ? "residente" : "visitante";
+  const tipoLabel = tipo === "residente" ? "Residente" : "Visitante";
+  const casa = String(tok.casa || "").trim().toUpperCase();
+  let estado = "invalido";
+  let resultadoTxt = "NO-EXISTE";
+  let mensaje = "Código no válido.";
+  let datos = null;
+  let nuevoEstado = String(tok.estado || "Activo");
+  let nuevosUsos = Math.max(0, Math.floor(Number(tok.usosActuales || 0)));
+
+  if (tipo === "residente") {
+    if (nuevoEstado !== "Activo") {
+      estado = "revocado";
+      resultadoTxt = "REVOCADO";
+      mensaje = "Este QR de residente ha sido revocado o regenerado (caché sin conexión).";
+    } else {
+      estado = "permitido";
+      resultadoTxt = "PERMITIDO";
+      mensaje = "Acceso permitido para Casa " + casa + " (caché sin conexión).";
+    }
+    datos = { casa };
+  } else {
+    const expMs = Math.floor(Number(tok.expiraEnMs || 0));
+    const usosMax = Math.max(0, Math.floor(Number(tok.usosMax || 0)));
+    const usosAct = nuevosUsos;
+    if (nuevoEstado === "Revocado") {
+      estado = "revocado";
+      resultadoTxt = "REVOCADO";
+      mensaje = "Este pase fue revocado (caché sin conexión).";
+    } else if (nuevoEstado === "Usado") {
+      estado = "usado";
+      resultadoTxt = "YA-USADO";
+      mensaje = "Este pase ya alcanzó su límite de usos (caché sin conexión).";
+    } else if (nuevoEstado === "Vencido" || (expMs > 0 && ahoraMs > expMs)) {
+      estado = "vencido";
+      resultadoTxt = "VENCIDO";
+      nuevoEstado = "Vencido";
+      mensaje = "Este pase expiró" + (tok.expira ? (" el " + tok.expira) : "") + " (caché sin conexión).";
+    } else if (usosMax > 0 && usosAct >= usosMax) {
+      estado = "usado";
+      resultadoTxt = "YA-USADO";
+      nuevoEstado = "Usado";
+      mensaje = "Este pase ya alcanzó su límite de usos (" + usosAct + "/" + usosMax + ") (caché sin conexión).";
+    } else {
+      estado = "permitido";
+      resultadoTxt = "PERMITIDO";
+      nuevosUsos = Math.min(1000, usosAct + 1);
+      nuevoEstado = (usosMax > 0 && nuevosUsos >= usosMax) ? "Usado" : "Activo";
+      mensaje = "Acceso permitido para " + (tok.nombreVisitante || "Visitante") + " (caché sin conexión).";
+    }
+    datos = {
+      casa,
+      nombreVisitante: String(tok.nombreVisitante || ""),
+      placa: String(tok.placa || ""),
+      cantidadPersonas: Math.max(1, Math.floor(Number(tok.cantidadPersonas || 1))),
+      expira: String(tok.expira || ""),
+      usosMax,
+      usosActuales: estado === "permitido" ? nuevosUsos : usosAct,
+      notas: String(tok.notas || "")
+    };
+  }
+
+  await _guardarTokenEnCacheLocal(Object.assign({}, tok, {
+    estado: nuevoEstado,
+    usosActuales: nuevosUsos
+  }));
+
+  return {
+    encontrado: true,
+    offlineBackup: true,
+    estado,
+    tipo,
+    mensaje,
+    datos,
+    nuevoRegistroBooth: {
+      id: "off_" + ahoraMs + "_" + Math.random().toString(36).slice(2, 6).toUpperCase(),
+      token: tokenClean,
+      casa,
+      tipo: tipoLabel,
+      fechaHora: _horaActualHn(),
+      guardia: "Guardia",
+      resultado: resultadoTxt
+    }
+  };
+}
+
+let _queueWriteLock = Promise.resolve();
+function _encolarPushGuardia(payload) {
+  if (!payload || !dbGuardia) return Promise.resolve();
+  _queueWriteLock = _queueWriteLock.then(async () => {
+    try {
+      const prev = await leerDeDB(QUEUE_PUSH_KEY);
+      const list = Array.isArray(prev && prev.items) ? prev.items : [];
+      const next = [...list, { payload, ts: Date.now() }].slice(-25);
+      await guardarEnDB(QUEUE_PUSH_KEY, { items: next });
+    } catch (e) {}
+  });
+  return _queueWriteLock;
+}
+
+function _encolarBoothGuardia(reg) {
+  if (!reg || !dbGuardia) return Promise.resolve();
+  _queueWriteLock = _queueWriteLock.then(async () => {
+    try {
+      const prev = await leerDeDB(QUEUE_BOOTH_KEY);
+      const list = Array.isArray(prev && prev.items) ? prev.items : [];
+      const next = [...list.filter(x => x && x.reg && x.reg.id !== reg.id), { reg, ts: Date.now() }].slice(-25);
+      await guardarEnDB(QUEUE_BOOTH_KEY, { items: next });
+    } catch (e) {}
+  });
+  return _queueWriteLock;
+}
+
+let _vaciandoColasOffline = false;
+async function _vaciarColasOfflineGuardia() {
+  if (_vaciandoColasOffline || !dbGuardia || !currentToken) return;
+  if (typeof navigator !== "undefined" && navigator.onLine === false) return;
+  _vaciandoColasOffline = true;
+  try {
+    const ahora = Date.now();
+    const segKey = (currentMirrorKeys && currentMirrorKeys.seguridad) || "";
+    const fsApi = window.__lcSegRealtime;
+
+    const boothData = await leerDeDB(QUEUE_BOOTH_KEY);
+    const boothItems = Array.isArray(boothData && boothData.items) ? boothData.items : [];
+    if (boothItems.length > 0 && segKey && fsApi && typeof fsApi.registrarEnBoothDirecto === "function") {
+      const restantesBooth = [];
+      for (const item of boothItems) {
+        if (!item || !item.reg || (ahora - Number(item.ts || 0)) > 86400000) continue;
+        const ok = await fsApi.registrarEnBoothDirecto(segKey, item.reg).catch(() => false);
+        if (!ok) restantesBooth.push(item);
+      }
+      await guardarEnDB(QUEUE_BOOTH_KEY, { items: restantesBooth });
+    }
+
+    const pushData = await leerDeDB(QUEUE_PUSH_KEY);
+    const pushItems = Array.isArray(pushData && pushData.items) ? pushData.items : [];
+    if (pushItems.length > 0) {
+      const restantesPush = [];
+      for (const item of pushItems) {
+        if (!item || !item.payload || (ahora - Number(item.ts || 0)) > 10 * 60 * 1000) continue;
+        try {
+          const payload = Object.assign({}, item.payload, { sessionToken: currentToken });
+          await apiQR(payload, 15000);
+        } catch (err) {
+          if (esErrorSesionExpirada(err)) {
+            await manejarSesionExpirada();
+            return;
+          }
+          if (_esErrorRedSeg(err)) {
+            restantesPush.push(item);
+          }
+        }
+      }
+      await guardarEnDB(QUEUE_PUSH_KEY, { items: restantesPush });
+    }
+  } finally {
+    _vaciandoColasOffline = false;
+  }
+}
+
 // ============ SESIÓN EXPIRADA ============
 function esErrorSesionExpirada(err) {
   const msg = String((err && err.message) || err || "").toLowerCase();
@@ -570,6 +786,9 @@ async function manejarSesionExpirada() {
     await borrarDeDB(SESSION_KEY);
     await borrarDeDB(CACHE_HIST_KEY);
     await borrarDeDB(CACHE_DIR_KEY);
+    await borrarDeDB(CACHE_TOKENS_KEY);
+    await borrarDeDB(QUEUE_PUSH_KEY);
+    await borrarDeDB(QUEUE_BOOTH_KEY);
     currentToken = "";
     currentMirrorKeys = null;
     sesionRecordada = false;
@@ -667,6 +886,7 @@ document.getElementById("formLogin").addEventListener("submit", async (e) => {
     inicializarBiometriaGuardia();
     mostrarPantalla("guardia");
     _activarRealtimeSeguridad(currentMirrorKeys);
+    _vaciarColasOfflineGuardia();
   } catch (err) {
     Swal.fire("Error", err.message, "error");
   } finally {
@@ -689,6 +909,9 @@ function cerrarSesion() {
       await borrarDeDB(SESSION_KEY);
       await borrarDeDB(CACHE_HIST_KEY);
       await borrarDeDB(CACHE_DIR_KEY);
+      await borrarDeDB(CACHE_TOKENS_KEY);
+      await borrarDeDB(QUEUE_PUSH_KEY);
+      await borrarDeDB(QUEUE_BOOTH_KEY);
       currentToken = "";
       currentMirrorKeys = null;
       sesionRecordada = false;
@@ -866,7 +1089,7 @@ async function validarToken(token) {
     let res = null;
     let usoFirestoreDirecto = false;
 
-    if (fsApi && typeof fsApi.validarTokenFirestore === "function") {
+    if (fsApi && typeof fsApi.validarTokenFirestore === "function" && (typeof navigator === "undefined" || navigator.onLine !== false)) {
       try {
         const fsRes = await fsApi.validarTokenFirestore(segKey, tokenClean, "Guardia");
         if (fsRes && fsRes.encontrado) {
@@ -874,17 +1097,32 @@ async function validarToken(token) {
           usoFirestoreDirecto = true;
         }
       } catch (fsErr) {
-        console.warn("Fallback a script QR tras error Firestore:", fsErr);
+        console.warn("Fallback tras error Firestore:", fsErr);
       }
     }
 
     if (!usoFirestoreDirecto) {
-      res = await apiQR({ action: "qrValidar", sessionToken: currentToken, token: tokenClean, guardia: "Guardia" });
+      if (typeof navigator !== "undefined" && navigator.onLine === false) {
+        res = await _evaluarTokenOfflineLocal(tokenClean);
+        if (!res) throw new Error("Sin conexión y el código no está en caché local.");
+      } else {
+        try {
+          res = await apiQR({ action: "qrValidar", sessionToken: currentToken, token: tokenClean, guardia: "Guardia" });
+        } catch (apiErr) {
+          if (_esErrorRedSeg(apiErr)) {
+            const offlineRes = await _evaluarTokenOfflineLocal(tokenClean);
+            if (offlineRes) res = offlineRes;
+            else throw apiErr;
+          } else {
+            throw apiErr;
+          }
+        }
+      }
     }
 
     const tipoNorm = String((res && res.tipo) || "").toLowerCase();
     const casaEscaneada = String((res && res.datos && res.datos.casa) || "").trim().toUpperCase();
-    const enviarPushSilencioso = !!(usoFirestoreDirecto && res && res.estado === "permitido" && tipoNorm === "visitante" && casaEscaneada);
+    const enviarPushSilencioso = !!((usoFirestoreDirecto || (res && res.offlineBackup)) && res && res.estado === "permitido" && tipoNorm === "visitante" && casaEscaneada);
 
     Swal.close();
     mostrarResultado(res);
@@ -906,8 +1144,20 @@ async function validarToken(token) {
       guardarEnDB(CACHE_HIST_KEY, { registros: historialCache }).catch(() => {});
     }
 
-    if (enviarPushSilencioso) {
-      apiQR({
+    if (res && res.offlineBackup) {
+      _encolarBoothGuardia(nuevoReg);
+      if (enviarPushSilencioso) {
+        _encolarPushGuardia({
+          action: "qrNotificarPush",
+          casa: casaEscaneada,
+          nombreVisitante: (res.datos && res.datos.nombreVisitante) || "Tu visitante",
+          tipoPase: "VISITANTE",
+          placa: (res.datos && res.datos.placa) || "",
+          cantidadPersonas: (res.datos && res.datos.cantidadPersonas) || 1
+        });
+      }
+    } else if (enviarPushSilencioso) {
+      const pushPayload = {
         action: "qrNotificarPush",
         sessionToken: currentToken,
         casa: casaEscaneada,
@@ -915,9 +1165,16 @@ async function validarToken(token) {
         tipoPase: "VISITANTE",
         placa: (res.datos && res.datos.placa) || "",
         cantidadPersonas: (res.datos && res.datos.cantidadPersonas) || 1
-      }).catch(() => {});
+      };
+      apiQR(pushPayload).catch((pushErr) => {
+        if (!esErrorSesionExpirada(pushErr)) {
+          _encolarPushGuardia(pushPayload);
+        }
+      });
     } else if (!usoFirestoreDirecto && segKey && fsApi && typeof fsApi.registrarEnBoothDirecto === "function") {
-      fsApi.registrarEnBoothDirecto(segKey, nuevoReg).catch(() => {});
+      fsApi.registrarEnBoothDirecto(segKey, nuevoReg).catch(() => {
+        _encolarBoothGuardia(nuevoReg);
+      });
     }
   } catch (err) {
     Swal.close();
@@ -1220,6 +1477,19 @@ async function refrescarPanel(btn) {
 
 // ============ AUTO-LOGIN CON OPTIMISTIC UI + LECTURA DIRECTA FIRESTORE ============
 document.addEventListener("DOMContentLoaded", async () => {
+  if ("serviceWorker" in navigator) {
+    navigator.serviceWorker.getRegistrations().then(regs => regs.forEach(r => r.unregister())).catch(() => {});
+  }
+  if (typeof caches !== "undefined") {
+    caches.keys().then(keys => keys.filter(k => k.startsWith("la-concordia-")).forEach(k => caches.delete(k))).catch(() => {});
+  }
+  _actualizarEstadoConexionSegUI();
+  window.addEventListener("online", () => {
+    _actualizarEstadoConexionSegUI();
+    _vaciarColasOfflineGuardia();
+  });
+  window.addEventListener("offline", _actualizarEstadoConexionSegUI);
+
   esModoAppUnificada();
   inicializarBiometriaGuardia();
   mostrarPantalla("espera");
@@ -1252,6 +1522,7 @@ document.addEventListener("DOMContentLoaded", async () => {
           inicializarBiometriaGuardia();
           mostrarPantalla("guardia");
           _activarRealtimeSeguridad(currentMirrorKeys);
+          _vaciarColasOfflineGuardia();
           return;
         }
       } catch (e) {}
@@ -1296,6 +1567,7 @@ document.addEventListener("DOMContentLoaded", async () => {
             inicializarBiometriaGuardia();
             mostrarPantalla("guardia");
             _activarRealtimeSeguridad(currentMirrorKeys);
+            _vaciarColasOfflineGuardia();
             if (typeof window.__lcSegRealtime.leerQrBooth === "function") {
               window.__lcSegRealtime.leerQrBooth(segKey, true).then(b => _aplicarQrBooth(b)).catch(() => {});
             }
@@ -1326,6 +1598,7 @@ document.addEventListener("DOMContentLoaded", async () => {
           inicializarBiometriaGuardia();
           mostrarPantalla("guardia");
           _activarRealtimeSeguridad(currentMirrorKeys);
+          _vaciarColasOfflineGuardia();
 
           // Actualizar en segundo plano y obtener mirrorKeys si aún no se tenían
           apiQR({ action: "qrInicializarGuardia", sessionToken: token }).then(async (res) => {
@@ -1363,6 +1636,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         inicializarBiometriaGuardia();
         mostrarPantalla("guardia");
         _activarRealtimeSeguridad(currentMirrorKeys);
+        _vaciarColasOfflineGuardia();
         return;
       }
     }
@@ -1884,9 +2158,30 @@ async function validarTokenFirestore(segKey, tokenRaw, guardia = "Guardia") {
       tipo,
       mensaje,
       datos,
-      nuevoRegistroBooth: nuevoRegBooth
+      nuevoRegistroBooth: nuevoRegBooth,
+      _cacheSummary: {
+        token,
+        tipo,
+        casa,
+        nombreVisitante: datos ? String(datos.nombreVisitante || "") : "",
+        placa: datos ? String(datos.placa || "") : "",
+        cantidadPersonas: datos && datos.cantidadPersonas ? Number(datos.cantidadPersonas) : 1,
+        expira: datos ? String(datos.expira || "") : "",
+        expiraEnMs: tipo === "visitante" ? Math.floor(Number(tok.expiraEnMs || 0)) : 0,
+        usosMax: datos && typeof datos.usosMax === "number" ? datos.usosMax : 0,
+        usosActuales: tipo === "visitante" ? (permitido ? nuevosUsosTok : Math.max(0, Math.floor(Number(tok.usosActuales || 0)))) : 0,
+        estado: tipo === "visitante" ? nuevoEstadoTok : String(tok.estado || "Activo"),
+        notas: datos ? String(datos.notas || "") : ""
+      }
     };
   });
+
+  if (resTx && resTx.encontrado && resTx._cacheSummary) {
+    if (typeof window.__lcCacheTokenGuardia === "function") {
+      window.__lcCacheTokenGuardia(resTx._cacheSummary).catch(() => {});
+    }
+    delete resTx._cacheSummary;
+  }
 
   return resTx;
 }
