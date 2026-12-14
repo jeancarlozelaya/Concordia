@@ -298,13 +298,24 @@ html, body {
 .dir-btn.wsp:hover { background: #25d366; color: #fff; transform: translateY(-2px); }
 .dir-btn:disabled { opacity: 0.35; cursor: not-allowed; transform: none; }
 .dir-sin-datos { font-size: 0.7rem; color: var(--danger); font-weight: 600; padding: 2px 8px; background: rgba(231,76,60,0.1); border-radius: 10px; display: inline-block; margin-top: 2px; }
-.offline-banner-lc { position: fixed; bottom: 14px; left: 14px; z-index: 250000; display: inline-flex; align-items: center; gap: 8px; background: #d68910; color: #fff; padding: 8px 14px; border-radius: 10px; font-size: 0.78rem; font-weight: 700; box-shadow: 0 6px 20px rgba(0,0,0,0.22); pointer-events: none; }
+.offline-overlay-lc { position: fixed; inset: 0; z-index: 999999; background: rgba(15, 58, 102, 0.92); backdrop-filter: blur(4px); display: flex; align-items: center; justify-content: center; padding: 20px; }
+.offline-card-lc { background: #fff; border-radius: 18px; padding: 30px 24px; max-width: 360px; width: 100%; text-align: center; box-shadow: 0 20px 50px rgba(0,0,0,0.3); }
+.offline-card-lc .offline-icon-wrap { width: 68px; height: 68px; border-radius: 50%; background: rgba(231, 76, 60, 0.12); color: var(--danger); display: inline-flex; align-items: center; justify-content: center; font-size: 1.9rem; margin-bottom: 14px; }
+.offline-card-lc h3 { margin: 0 0 8px; font-size: 1.2rem; font-weight: 800; color: var(--text); }
+.offline-card-lc p { margin: 0 0 20px; font-size: 0.9rem; color: var(--text-muted); line-height: 1.45; }
 </style>
 </head>
 <body>
 
-<div id="offlineBannerLc" class="offline-banner-lc d-none-lc">
-  <i class="fas fa-wifi"></i><span>Sin conexión · Modo respaldo</span>
+<div id="offlineOverlayLc" class="offline-overlay-lc d-none-lc">
+  <div class="offline-card-lc">
+    <div class="offline-icon-wrap"><i class="fas fa-wifi"></i></div>
+    <h3>Sin conexión a internet</h3>
+    <p>Necesitas conexión Wi-Fi o datos móviles para usar La Concordia · Seguridad.</p>
+    <button type="button" class="btn-lc btn-lc-primary" onclick="_verificarConexionManualSegLc()">
+      <i class="fas fa-sync-alt"></i> Reintentar
+    </button>
+  </div>
 </div>
 
 <div id="pantallaEspera">
@@ -560,12 +571,23 @@ function borrarDeDB(key) {
   });
 }
 
-// ============ CACHÉ OFFLINE + COLA DE REINTENTO EN CASETA ============
+// ============ ESTADO DE CONEXIÓN + COLA DE REINTENTO EN CASETA ============
 function _actualizarEstadoConexionSegUI() {
-  const banner = document.getElementById("offlineBannerLc");
-  if (!banner) return;
+  const overlay = document.getElementById("offlineOverlayLc");
+  if (!overlay) return;
   const offline = typeof navigator !== "undefined" && navigator.onLine === false;
-  banner.classList.toggle("d-none-lc", !offline);
+  overlay.classList.toggle("d-none-lc", !offline);
+}
+
+function _verificarConexionManualSegLc() {
+  _actualizarEstadoConexionSegUI();
+  if (typeof navigator !== "undefined" && navigator.onLine === false) {
+    if (typeof Swal !== "undefined") {
+      Swal.fire({ icon: "warning", title: "Aún sin conexión", text: "Activa tu Wi-Fi o datos móviles e intenta de nuevo.", timer: 2000, showConfirmButton: false, toast: true, position: "top" });
+    }
+  } else {
+    _vaciarColasOfflineGuardia();
+  }
 }
 
 function _esErrorRedSeg(err) {
@@ -813,6 +835,10 @@ async function manejarSesionExpirada() {
 
 // ============ API ============
 async function apiQR(payload, timeoutMs = 20000) {
+  if (typeof navigator !== "undefined" && navigator.onLine === false) {
+    _actualizarEstadoConexionSegUI();
+    throw new Error("Sin conexión a internet.");
+  }
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
@@ -881,6 +907,7 @@ document.getElementById("formLogin").addEventListener("submit", async (e) => {
     }
 
     document.getElementById("loginPassInput").value = "";
+    window._ultimoSyncServidorSegMs = Date.now();
     renderHistorial();
     renderDirectorio();
     inicializarBiometriaGuardia();
@@ -1075,6 +1102,10 @@ function _mapEstadoResultadoRegistro(res) {
 }
 
 async function validarToken(token) {
+  if (typeof navigator !== "undefined" && navigator.onLine === false) {
+    _actualizarEstadoConexionSegUI();
+    return;
+  }
   const tokenClean = String(token || "").trim().toUpperCase().replace(/\s+/g, "");
   Swal.fire({
     title: "Validando...",
@@ -1089,7 +1120,7 @@ async function validarToken(token) {
     let res = null;
     let usoFirestoreDirecto = false;
 
-    if (fsApi && typeof fsApi.validarTokenFirestore === "function" && (typeof navigator === "undefined" || navigator.onLine !== false)) {
+    if (fsApi && typeof fsApi.validarTokenFirestore === "function") {
       try {
         const fsRes = await fsApi.validarTokenFirestore(segKey, tokenClean, "Guardia");
         if (fsRes && fsRes.encontrado) {
@@ -1102,22 +1133,7 @@ async function validarToken(token) {
     }
 
     if (!usoFirestoreDirecto) {
-      if (typeof navigator !== "undefined" && navigator.onLine === false) {
-        res = await _evaluarTokenOfflineLocal(tokenClean);
-        if (!res) throw new Error("Sin conexión y el código no está en caché local.");
-      } else {
-        try {
-          res = await apiQR({ action: "qrValidar", sessionToken: currentToken, token: tokenClean, guardia: "Guardia" });
-        } catch (apiErr) {
-          if (_esErrorRedSeg(apiErr)) {
-            const offlineRes = await _evaluarTokenOfflineLocal(tokenClean);
-            if (offlineRes) res = offlineRes;
-            else throw apiErr;
-          } else {
-            throw apiErr;
-          }
-        }
-      }
+      res = await apiQR({ action: "qrValidar", sessionToken: currentToken, token: tokenClean, guardia: "Guardia" });
     }
 
     const tipoNorm = String((res && res.tipo) || "").toLowerCase();
@@ -1440,6 +1456,7 @@ async function refrescarPanel(btn) {
       const hayBooth = await _aplicarQrBooth(booth);
       const hayMirror = await _aplicarMirrorSeguridad(snap);
       if (hayBooth || hayMirror) {
+        window._ultimoSyncServidorSegMs = Date.now();
         Swal.fire({ icon: "success", title: "Actualizado", timer: 1200, showConfirmButton: false, toast: true, position: "top-end" });
         return;
       }
@@ -1721,7 +1738,7 @@ console.log("La Concordia - Seguridad v3.6 (QR Firestore Directo) cargada");
 
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/11.4.0/firebase-app.js";
-import { initializeFirestore, doc, getDoc, getDocFromServer, setDoc, onSnapshot, runTransaction, serverTimestamp } from "https://www.gstatic.com/firebasejs/11.4.0/firebase-firestore.js";
+import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc, getDoc, getDocFromServer, setDoc, onSnapshot, runTransaction, serverTimestamp } from "https://www.gstatic.com/firebasejs/11.4.0/firebase-firestore.js";
 
 const firebaseConfig = {
   projectId: "gen-lang-client-0303805292",
@@ -1761,7 +1778,15 @@ function handleFirestoreError(error, operationType, path) {
 }
 
 const app = initializeApp(firebaseConfig);
-const db = initializeFirestore(app, { experimentalAutoDetectLongPolling: true }, firebaseConfig.firestoreDatabaseId);
+let db;
+try {
+  db = initializeFirestore(app, {
+    experimentalAutoDetectLongPolling: true,
+    localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() })
+  }, firebaseConfig.firestoreDatabaseId);
+} catch (cacheErr) {
+  db = initializeFirestore(app, { experimentalAutoDetectLongPolling: true }, firebaseConfig.firestoreDatabaseId);
+}
 
 async function testConnection() {
   try {
@@ -2235,6 +2260,9 @@ function activar(mirrorKeys = null) {
         segBoothActive = false;
         return;
       }
+      if (snap.metadata && snap.metadata.fromCache && (Date.now() - (window._ultimoSyncServidorSegMs || 0) < 5000)) {
+        return;
+      }
       segBoothActive = true;
       const d = snap.data() || {};
       const verMs = d.updatedAt && typeof d.updatedAt.toMillis === "function" ? d.updatedAt.toMillis() : Date.now();
@@ -2252,6 +2280,9 @@ function activar(mirrorKeys = null) {
     const segKey = mirrorKeys.seguridad;
     unsubMirror = onSnapshot(doc(db, "mirror_snapshots", segKey), (snap) => {
       if (!snap.exists()) {
+        return;
+      }
+      if (snap.metadata && snap.metadata.fromCache && (Date.now() - (window._ultimoSyncServidorSegMs || 0) < 5000)) {
         return;
       }
       const d = snap.data() || {};

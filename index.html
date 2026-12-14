@@ -578,14 +578,25 @@ select.form-control-lc { cursor: pointer; }
 .qr-residente-img-wrap.visible { display: flex; }
 .qr-residente-img-wrap img { max-width: 260px; width: 100%; height: auto; display: block; margin: 0 auto; border: 4px solid var(--border); border-radius: 14px; background: #fff; }
 .qr-residente-token { font-family: monospace; font-size: 0.82rem; color: var(--text-muted); margin-top: 12px; word-break: break-all; text-align: center; }
-.offline-banner-lc { position: fixed; bottom: 14px; left: 14px; z-index: 250000; display: inline-flex; align-items: center; gap: 8px; background: #d68910; color: #fff; padding: 8px 14px; border-radius: 10px; font-size: 0.78rem; font-weight: 700; box-shadow: 0 6px 20px rgba(0,0,0,0.22); pointer-events: none; }
+.offline-overlay-lc { position: fixed; inset: 0; z-index: 999999; background: rgba(15, 58, 102, 0.92); backdrop-filter: blur(4px); display: flex; align-items: center; justify-content: center; padding: 20px; }
+.offline-card-lc { background: #fff; border-radius: 18px; padding: 30px 24px; max-width: 360px; width: 100%; text-align: center; box-shadow: 0 20px 50px rgba(0,0,0,0.3); }
+.offline-card-lc .offline-icon-wrap { width: 68px; height: 68px; border-radius: 50%; background: rgba(231, 76, 60, 0.12); color: var(--danger); display: inline-flex; align-items: center; justify-content: center; font-size: 1.9rem; margin-bottom: 14px; }
+.offline-card-lc h3 { margin: 0 0 8px; font-size: 1.2rem; font-weight: 800; color: var(--text); }
+.offline-card-lc p { margin: 0 0 20px; font-size: 0.9rem; color: var(--text-muted); line-height: 1.45; }
 </style>
 
 </head>
 <body>
 
-<div id="offlineBannerLc" class="offline-banner-lc d-none-lc">
-  <i class="fas fa-wifi"></i><span>Sin conexión · Mostrando datos guardados</span>
+<div id="offlineOverlayLc" class="offline-overlay-lc d-none-lc">
+  <div class="offline-card-lc">
+    <div class="offline-icon-wrap"><i class="fas fa-wifi"></i></div>
+    <h3>Sin conexión a internet</h3>
+    <p>Necesitas conexión Wi-Fi o datos móviles para usar La Concordia.</p>
+    <button type="button" class="btn-lc btn-lc-primary" onclick="_verificarConexionManualLc()">
+      <i class="fas fa-sync-alt"></i> Reintentar
+    </button>
+  </div>
 </div>
 
 <div id="pantallaEspera">
@@ -1390,7 +1401,6 @@ const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbwQq19GnrfWRDOkyKUTf
 const QR_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbx4ubK8_AcfGmYEoYoFwIW9z8OLsT-y_RZFMZ52VMZawTTaUYR2mQiwv0H9qbNfVyM2Ag/exec";
 const ANIO_MINIMO = 2026;
 const ANIO_MAXIMO_MATRIZ = 2100;
-const CACHE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
 const DB_SESION_NAME = "LaConcordiaSesionDB";
 const DB_SESION_VERSION = 4;
@@ -1598,7 +1608,6 @@ function cacheGet(key) {
       req.onsuccess = () => {
         const reg = req.result;
         if (!reg || !reg.datos) return resolve(null);
-        if (Date.now() - reg.ts > CACHE_TTL_MS) return resolve(null);
         resolve(reg);
       };
       req.onerror = () => resolve(null);
@@ -1780,6 +1789,10 @@ function sumarMeses(mesStr, n) {
 function listarMesesDesde(inicio, n) { const out = []; for (let i = 0; i < n; i++) out.push(sumarMeses(inicio, i)); return out; }
 
 async function apiCall(payload, timeoutMs = 30000) {
+  if (typeof navigator !== "undefined" && navigator.onLine === false) {
+    _actualizarEstadoConexionUI();
+    throw new Error("Sin conexión a internet.");
+  }
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
@@ -2165,10 +2178,10 @@ document.getElementById("formLoginVecino").addEventListener("submit", async (e) 
     if (recordar) await guardarSesionDB(SESSION_KEY_VECINO, { casa: res.casa, sessionToken: res.sessionToken, mirrorKeys: state.mirrorKeys, recordar: true });
     else await borrarSesionDB(SESSION_KEY_VECINO);
 
-    await cargarVistaVecino();
+    await cargarVistaVecino(true);
     mostrarPantalla("vecino");
     _activarRealtimeVecino(res.casa, state.mirrorKeys);
-    _precargarMirrorQrVecino();
+    _precargarMirrorQrVecino(true);
   } catch (err) { Swal.fire("Error de acceso", err.message, "error"); }
   finally { btn.disabled = false; btn.innerHTML = htmlOrig; }
 });
@@ -2192,7 +2205,7 @@ document.getElementById("formLoginAdmin").addEventListener("submit", async (e) =
     else await borrarSesionDB(SESSION_KEY_ADMIN);
     if (res.dataVersion) await actualizarVersionYLimpiar(res.dataVersion);
 
-    await cargarVistaAdmin();
+    await cargarVistaAdmin(true);
     mostrarPantalla("admin");
     _activarRealtimeAdmin(state.mirrorKeys);
   } catch (err) { Swal.fire("Acceso denegado", err.message, "error"); }
@@ -2328,7 +2341,7 @@ async function refrescarPanelVecino(btn) {
     await cargarAvisos("VECINO", true);
   }
   if (!document.getElementById("vecinoTabAccesosQR").classList.contains("d-none-lc")) cargarAccesosQR(true);
-  else _qrState.cargado = false;
+  else _precargarMirrorQrVecino(true);
 }
 async function refrescarPanelAdmin(btn) {
   if (!state.esAdmin) return;
@@ -4925,7 +4938,7 @@ async function _asegurarMirrorQrKey() {
   return state.mirrorQrKey;
 }
 
-async function _precargarMirrorQrVecino() {
+async function _precargarMirrorQrVecino(forzarServidor = false) {
   if (!state.casa || state.esAdmin || _precargandoQrEnCurso) return;
   _precargandoQrEnCurso = true;
   try {
@@ -4939,25 +4952,30 @@ async function _precargarMirrorQrVecino() {
         window.__lcRealtime.activarQrVecino(state.mirrorQrKey);
       }
       if (window.__lcRealtime && typeof window.__lcRealtime.leerQrHouse === "function") {
-        const houseSnap = await window.__lcRealtime.leerQrHouse(state.mirrorQrKey, false);
-        if (await _aplicarMirrorQrVecino(houseSnap)) {
-          window.__lcRealtime.leerQrHouse(state.mirrorQrKey, true).then(async (srv) => {
-            if (state.casa !== casaActual) return;
-            if (await _aplicarMirrorQrVecino(srv)) return;
-            const mir = await window.__lcRealtime.leerSnapshot(state.mirrorQrKey, true);
-            if (mir && mir.exists && mir.payload && mir.payload.residente) {
-              await window.__lcRealtime.sembrarQrHouseDesdeDatos(
-                state.mirrorQrKey, casaActual, mir.payload.residente, mir.payload.visitantes || [], mir.payload.accesos || []
-              );
-              await _aplicarMirrorQrVecino(mir);
-              return;
-            }
-            if (tokenActual) await cargarAccesosQR(true, true);
-          }).catch(() => {});
-          return;
+        if (forzarServidor) {
+          const srvHouse = await window.__lcRealtime.leerQrHouse(state.mirrorQrKey, true);
+          if (await _aplicarMirrorQrVecino(srvHouse)) return;
+        } else {
+          const houseSnap = await window.__lcRealtime.leerQrHouse(state.mirrorQrKey, false);
+          if (await _aplicarMirrorQrVecino(houseSnap)) {
+            window.__lcRealtime.leerQrHouse(state.mirrorQrKey, true).then(async (srv) => {
+              if (state.casa !== casaActual) return;
+              if (await _aplicarMirrorQrVecino(srv)) return;
+              const mir = await window.__lcRealtime.leerSnapshot(state.mirrorQrKey, true);
+              if (mir && mir.exists && mir.payload && mir.payload.residente) {
+                await window.__lcRealtime.sembrarQrHouseDesdeDatos(
+                  state.mirrorQrKey, casaActual, mir.payload.residente, mir.payload.visitantes || [], mir.payload.accesos || []
+                );
+                await _aplicarMirrorQrVecino(mir);
+                return;
+              }
+              if (tokenActual) await cargarAccesosQR(true, true);
+            }).catch(() => {});
+            return;
+          }
+          const srvHouse = await window.__lcRealtime.leerQrHouse(state.mirrorQrKey, true);
+          if (await _aplicarMirrorQrVecino(srvHouse)) return;
         }
-        const srvHouse = await window.__lcRealtime.leerQrHouse(state.mirrorQrKey, true);
-        if (await _aplicarMirrorQrVecino(srvHouse)) return;
       }
       if (window.__lcRealtime && typeof window.__lcRealtime.leerSnapshot === "function") {
         const snapQR = await window.__lcRealtime.leerSnapshot(state.mirrorQrKey, true);
@@ -5642,10 +5660,19 @@ document.addEventListener("visibilitychange", async () => {
 });
 
 function _actualizarEstadoConexionUI() {
-  const banner = document.getElementById("offlineBannerLc");
-  if (!banner) return;
+  const overlay = document.getElementById("offlineOverlayLc");
+  if (!overlay) return;
   const offline = typeof navigator !== "undefined" && navigator.onLine === false;
-  banner.classList.toggle("d-none-lc", !offline);
+  overlay.classList.toggle("d-none-lc", !offline);
+}
+
+function _verificarConexionManualLc() {
+  _actualizarEstadoConexionUI();
+  if (typeof navigator !== "undefined" && navigator.onLine === false) {
+    if (typeof Swal !== "undefined") {
+      Swal.fire({ icon: "warning", title: "Aún sin conexión", text: "Activa tu Wi-Fi o datos móviles e intenta de nuevo.", timer: 2000, showConfirmButton: false, toast: true, position: "top" });
+    }
+  }
 }
 
 window.addEventListener("online", _actualizarEstadoConexionUI);
@@ -6404,7 +6431,7 @@ console.log("La Concordia - App v31 cargada");
 
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/11.4.0/firebase-app.js";
-import { initializeFirestore, doc, getDoc, getDocFromServer, setDoc, deleteDoc, writeBatch, runTransaction, onSnapshot, serverTimestamp } from "https://www.gstatic.com/firebasejs/11.4.0/firebase-firestore.js";
+import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc, getDoc, getDocFromServer, setDoc, deleteDoc, writeBatch, runTransaction, onSnapshot, serverTimestamp } from "https://www.gstatic.com/firebasejs/11.4.0/firebase-firestore.js";
 
 const firebaseConfig = {
   projectId: "gen-lang-client-0303805292",
@@ -6444,7 +6471,15 @@ function handleFirestoreError(error, operationType, path) {
 }
 
 const app = initializeApp(firebaseConfig);
-const db = initializeFirestore(app, { experimentalAutoDetectLongPolling: true }, firebaseConfig.firestoreDatabaseId);
+let db;
+try {
+  db = initializeFirestore(app, {
+    experimentalAutoDetectLongPolling: true,
+    localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() })
+  }, firebaseConfig.firestoreDatabaseId);
+} catch (cacheErr) {
+  db = initializeFirestore(app, { experimentalAutoDetectLongPolling: true }, firebaseConfig.firestoreDatabaseId);
+}
 
 async function testConnection() {
   try {
@@ -7059,17 +7094,21 @@ function activarVecino(casa, mirrorKeys = null, qrvKey = null) {
   if (mirrorKeys && isAllowedSnapId(mirrorKeys.colonia) && isAllowedSnapId(mirrorKeys.casa)) {
     subscribeMirrorDoc(mirrorKeys.colonia, (snap, isInit) => {
       lastColSnap = snap;
+      const locVer = Number(window.__lcGetLocalVersion ? window.__lcGetLocalVersion() : 0);
       const needsSchema = !!(snap.payload && snap.payload.casasActivas && (!window.__lcMirrorSchemaOk));
       if (needsSchema) window.__lcMirrorSchemaOk = true;
-      if (lastCasSnap && (!isInit || needsSchema || Number(snap.dataVersion) > Number(window.__lcGetLocalVersion ? window.__lcGetLocalVersion() : 0))) {
+      if (isInit && Number(snap.dataVersion) < locVer) return;
+      if (lastCasSnap && (!isInit || needsSchema || Number(snap.dataVersion) > locVer)) {
         mirrorQueue = mirrorQueue.then(() => window.__lcOnMirrorUpdate("colonia", { colSnap: lastColSnap, casSnap: lastCasSnap })).catch(() => {});
       }
     });
     subscribeMirrorDoc(mirrorKeys.casa, (snap, isInit) => {
       lastCasSnap = snap;
+      const locVer = Number(window.__lcGetLocalVersion ? window.__lcGetLocalVersion() : 0);
       const needsSchema = !!(lastColSnap && lastColSnap.payload && lastColSnap.payload.casasActivas && (!window.__lcMirrorSchemaOk));
       if (needsSchema) window.__lcMirrorSchemaOk = true;
-      if (lastColSnap && (!isInit || needsSchema || Number(snap.dataVersion) > Number(window.__lcGetLocalVersion ? window.__lcGetLocalVersion() : 0))) {
+      if (isInit && Number(snap.dataVersion) < locVer) return;
+      if (lastColSnap && (!isInit || needsSchema || Number(snap.dataVersion) > locVer)) {
         mirrorQueue = mirrorQueue.then(() => window.__lcOnMirrorUpdate("casa", { colSnap: lastColSnap, casSnap: lastCasSnap })).catch(() => {});
       }
     });
